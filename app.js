@@ -15,6 +15,11 @@
   let dropdownHighlightIndex = -1;
   let confirmResolver = null;
 
+  // Camera Scanner State
+  let cameraStream = null;
+  let cameraScanTimer = null;
+  let barcodeDetectorInstance = null;
+
   // --- DOM References ---
   const el = {
     topBar: document.querySelector(".top-bar"),
@@ -34,6 +39,7 @@
 
     scanAddForm: document.getElementById("scan-add-form"),
     scanSearch: document.getElementById("scan-search"),
+    btnCameraScan: document.getElementById("btn-camera-scan"),
     productDropdown: document.getElementById("product-dropdown"),
     scanQty: document.getElementById("scan-qty"),
 
@@ -88,6 +94,12 @@
     btnPrintBack: document.getElementById("btn-print-back"),
     btnPrintNow: document.getElementById("btn-print-now"),
     invoiceSheet: document.getElementById("invoice-sheet"),
+
+    // Camera Modal
+    cameraModal: document.getElementById("camera-modal"),
+    cameraVideo: document.getElementById("camera-video"),
+    cameraStatus: document.getElementById("camera-status"),
+    btnCameraClose: document.getElementById("btn-camera-close"),
 
     // Confirm Dialog & Toast
     confirmDialog: document.getElementById("confirm-dialog"),
@@ -352,7 +364,9 @@
 
     if (tabKey === "new-bill") {
       renderBillTable();
-      setTimeout(() => el.scanSearch.focus(), 10);
+      if (window.innerWidth > 768) {
+        setTimeout(() => el.scanSearch.focus(), 10);
+      }
     } else if (tabKey === "products") {
       renderProductsTable();
       renderStockInSelect();
@@ -424,22 +438,22 @@
 
         return `
           <tr data-uid="${escapeHtml(item.uid)}">
-            <td class="col-sr tabular">${idx + 1}</td>
-            <td>
+            <td class="col-sr tabular cell-sr" data-label="#">${idx + 1}</td>
+            <td class="cell-title" data-label="Item">
               <strong>${escapeHtml(item.name)}</strong>
               <span class="item-sub">${subParts.join(" \u2022 ")}</span>
             </td>
-            <td class="col-qty">
+            <td class="col-qty cell-qty" data-label="Qty">
               <div class="qty-control">
                 <button type="button" class="qty-btn qty-dec" aria-label="Decrease quantity">&minus;</button>
-                <input type="number" class="qty-inline tabular" value="${formatQtyOrRate(item.qty)}" min="1" step="1" aria-label="Quantity">
+                <input type="number" inputmode="numeric" class="qty-inline tabular" value="${formatQtyOrRate(item.qty)}" min="1" step="1" aria-label="Quantity">
                 <button type="button" class="qty-btn qty-inc" aria-label="Increase quantity">+</button>
               </div>
             </td>
-            <td class="num">${formatINR(item.rate)}</td>
-            <td class="num">${gstEnabled ? `${formatQtyOrRate(item.gst)}%` : "0%"}</td>
-            <td class="num"><strong>${formatINR(line.amount)}</strong></td>
-            <td class="col-del">
+            <td class="num" data-label="Rate">${formatINR(item.rate)}</td>
+            <td class="num" data-label="GST">${gstEnabled ? `${formatQtyOrRate(item.gst)}%` : "0%"}</td>
+            <td class="num cell-total" data-label="Total"><strong>${formatINR(line.amount)}</strong></td>
+            <td class="col-del cell-del" data-label="Remove">
               <button type="button" class="remove-x-btn" title="Remove item" aria-label="Remove ${escapeHtml(item.name)}">&times;</button>
             </td>
           </tr>
@@ -529,15 +543,7 @@
     dropdownHighlightIndex = -1;
   }
 
-  function handleScanAddSubmit(e) {
-    e.preventDefault();
-    const rawQuery = el.scanSearch.value.trim();
-    if (!rawQuery) {
-      showToast("Scan a barcode or select a product.", "warning");
-      el.scanSearch.focus();
-      return;
-    }
-
+  function processBarcodeOrQuery(rawQuery) {
     const qty = parseStrictNumber(el.scanQty.value, { min: 0, allowZero: false });
     if (qty === null) {
       showToast("Quantity must be greater than 0.", "error");
@@ -545,7 +551,7 @@
       return;
     }
 
-    // 1. Exact barcode match (USB scanner workflow)
+    // 1. Exact barcode match (USB scanner or camera scanner workflow)
     let target = products.find((p) => p.barcode && p.barcode === rawQuery);
 
     // 2. Selected autocomplete item
@@ -578,11 +584,103 @@
       el.scanQty.value = "1";
       selectedAutocompleteId = null;
       closeAutocomplete();
-      el.scanSearch.focus();
+      if (window.innerWidth > 768) {
+        el.scanSearch.focus();
+      }
       showToast(`Added ${formatQtyOrRate(qty)} \u00D7 ${target.name}`, "success");
     } else {
       el.scanSearch.select();
     }
+  }
+
+  function handleScanAddSubmit(e) {
+    e.preventDefault();
+    const rawQuery = el.scanSearch.value.trim();
+    if (!rawQuery) {
+      showToast("Scan a barcode or select a product.", "warning");
+      el.scanSearch.focus();
+      return;
+    }
+    processBarcodeOrQuery(rawQuery);
+  }
+
+  // --- Camera Barcode Scanner ---
+  function stopCameraScanner() {
+    if (cameraScanTimer) {
+      clearTimeout(cameraScanTimer);
+      cameraScanTimer = null;
+    }
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((track) => track.stop());
+      cameraStream = null;
+    }
+    el.cameraVideo.srcObject = null;
+  }
+
+  function closeCameraModal() {
+    stopCameraScanner();
+    el.cameraModal.hidden = true;
+  }
+
+  async function openCameraScanner() {
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast(
+        "Camera barcode scanning is not supported in this browser. Please search manually or use a USB scanner.",
+        "warning"
+      );
+      return;
+    }
+
+    try {
+      let formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code"];
+      if (typeof window.BarcodeDetector.getSupportedFormats === "function") {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        const filtered = formats.filter((f) => supported.includes(f));
+        if (filtered.length > 0) formats = filtered;
+      }
+      barcodeDetectorInstance = new window.BarcodeDetector({ formats });
+    } catch {
+      showToast("Could not initialize barcode scanner on this device.", "error");
+      return;
+    }
+
+    el.cameraStatus.textContent = "Starting camera...";
+    el.cameraModal.hidden = false;
+
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      el.cameraVideo.srcObject = cameraStream;
+      await el.cameraVideo.play();
+      el.cameraStatus.textContent = "Point camera at product barcode...";
+      runCameraDetectionLoop();
+    } catch {
+      closeCameraModal();
+      showToast("Camera access denied or unavailable.", "error");
+    }
+  }
+
+  async function runCameraDetectionLoop() {
+    if (el.cameraModal.hidden || !cameraStream || !barcodeDetectorInstance) return;
+
+    try {
+      if (el.cameraVideo.readyState >= 2) {
+        const codes = await barcodeDetectorInstance.detect(el.cameraVideo);
+        if (codes && codes.length > 0 && codes[0].rawValue) {
+          const scannedValue = codes[0].rawValue.trim();
+          closeCameraModal();
+          el.scanSearch.value = scannedValue;
+          processBarcodeOrQuery(scannedValue);
+          return;
+        }
+      }
+    } catch {
+      // Ignore transient frame decode errors and continue scanning
+    }
+
+    cameraScanTimer = setTimeout(runCameraDetectionLoop, 180);
   }
 
   function handleManualAddSubmit(e) {
@@ -629,7 +727,9 @@
     el.manualGst.value = "18";
     el.manualQty.value = "1";
     renderBillTable();
-    el.scanSearch.focus();
+    if (window.innerWidth > 768) {
+      el.scanSearch.focus();
+    }
     showToast(`Added "${name}"`, "success");
   }
 
@@ -669,7 +769,9 @@
 
     cart = [];
     renderBillTable();
-    el.scanSearch.focus();
+    if (window.innerWidth > 768) {
+      el.scanSearch.focus();
+    }
   }
 
   function buildInvoiceObject({ isPreview }) {
@@ -899,6 +1001,7 @@
     el.productFormHeading.textContent = `Edit Product: ${prod.name}`;
     el.btnSaveProduct.textContent = "Update Product";
     el.btnCancelProdEdit.hidden = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
     el.prodName.focus();
   }
 
@@ -1004,13 +1107,13 @@
         const badgeCls = isLow ? "stock-badge stock-low tabular" : "stock-badge stock-ok tabular";
         return `
           <tr data-id="${escapeHtml(p.id)}">
-            <td>${p.barcode ? `<span class="code-chip">${escapeHtml(p.barcode)}</span>` : "-"}</td>
-            <td><strong>${escapeHtml(p.name)}</strong></td>
-            <td>${p.hsn ? escapeHtml(p.hsn) : "-"}</td>
-            <td class="num">${formatINR(p.rate)}</td>
-            <td class="num">${formatQtyOrRate(p.gst)}%</td>
-            <td class="num"><span class="${badgeCls}">${formatQtyOrRate(p.stock)}</span></td>
-            <td class="col-actions">
+            <td data-label="Barcode">${p.barcode ? `<span class="code-chip">${escapeHtml(p.barcode)}</span>` : "-"}</td>
+            <td class="cell-title" data-label="Product Name"><strong>${escapeHtml(p.name)}</strong></td>
+            <td data-label="HSN">${p.hsn ? escapeHtml(p.hsn) : "-"}</td>
+            <td class="num" data-label="Rate">${formatINR(p.rate)}</td>
+            <td class="num" data-label="GST">${formatQtyOrRate(p.gst)}%</td>
+            <td class="num" data-label="Stock"><span class="${badgeCls}">${formatQtyOrRate(p.stock)}</span></td>
+            <td class="col-actions cell-actions" data-label="Actions">
               <div class="inline-actions">
                 <button type="button" class="btn btn-outline btn-sm btn-edit-prod">Edit</button>
                 <button type="button" class="btn btn-danger-text btn-sm btn-del-prod">Delete</button>
@@ -1050,13 +1153,13 @@
         const typeText = inv.gst_enabled ? "With GST" : "Without GST";
         return `
           <tr data-inv="${escapeHtml(inv.invoice_no)}">
-            <td><span class="code-chip">${escapeHtml(inv.invoice_no)}</span></td>
-            <td class="tabular">${escapeHtml(inv.date)}</td>
-            <td><strong>${escapeHtml(inv.customer)}</strong></td>
-            <td class="tabular">${inv.phone ? escapeHtml(inv.phone) : "-"}</td>
-            <td>${typeText}</td>
-            <td class="num"><strong>${formatINR(inv.grand_total)}</strong></td>
-            <td class="col-actions">
+            <td class="cell-title" data-label="Invoice No."><span class="code-chip">${escapeHtml(inv.invoice_no)}</span></td>
+            <td class="tabular" data-label="Date">${escapeHtml(inv.date)}</td>
+            <td data-label="Customer"><strong>${escapeHtml(inv.customer)}</strong></td>
+            <td class="tabular" data-label="Mobile">${inv.phone ? escapeHtml(inv.phone) : "-"}</td>
+            <td data-label="Type">${typeText}</td>
+            <td class="num cell-total" data-label="Grand Total"><strong>${formatINR(inv.grand_total)}</strong></td>
+            <td class="col-actions cell-actions" data-label="Action">
               <button type="button" class="btn btn-outline btn-sm btn-view-bill">View / Print Bill</button>
             </td>
           </tr>
@@ -1207,7 +1310,9 @@
     el.topBar.hidden = false;
     el.workspace.hidden = false;
     if (activeTab === "new-bill") {
-      el.scanSearch.focus();
+      if (window.innerWidth > 768) {
+        el.scanSearch.focus();
+      }
     } else if (activeTab === "saved-bills") {
       renderSavedBillsTable();
     }
@@ -1355,7 +1460,9 @@
         selectedAutocompleteId = null;
         showToast(`Added ${formatQtyOrRate(qty)} \u00D7 ${prod.name}`, "success");
       }
-      el.scanSearch.focus();
+      if (window.innerWidth > 768) {
+        el.scanSearch.focus();
+      }
     });
 
     document.addEventListener("click", (e) => {
@@ -1365,6 +1472,12 @@
     });
 
     el.scanAddForm.addEventListener("submit", handleScanAddSubmit);
+    el.btnCameraScan.addEventListener("click", openCameraScanner);
+    el.btnCameraClose.addEventListener("click", closeCameraModal);
+    el.cameraModal.addEventListener("click", (e) => {
+      if (e.target === el.cameraModal) closeCameraModal();
+    });
+
     el.manualAddForm.addEventListener("submit", handleManualAddSubmit);
 
     // Bill Table Inline Controls
@@ -1385,14 +1498,16 @@
         updateBillItemQty(uid, item.qty + 1);
       } else if (e.target.classList.contains("qty-dec")) {
         if (item.qty <= 1) {
-          showToast("Minimum quantity is 1. Click \u00D7 to remove.", "warning");
+          showToast("Minimum quantity is 1. Tap \u00D7 to remove.", "warning");
           return;
         }
         updateBillItemQty(uid, item.qty - 1);
       } else if (e.target.classList.contains("remove-x-btn")) {
         cart = cart.filter((c) => c.uid !== uid);
         renderBillTable();
-        el.scanSearch.focus();
+        if (window.innerWidth > 768) {
+          el.scanSearch.focus();
+        }
       }
     });
 
@@ -1449,7 +1564,9 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      if (!el.confirmDialog.hidden) {
+      if (!el.cameraModal.hidden) {
+        closeCameraModal();
+      } else if (!el.confirmDialog.hidden) {
         resolveConfirm(false);
       } else if (!el.printView.hidden) {
         closePrintView();
@@ -1457,15 +1574,26 @@
     });
   }
 
+  function registerServiceWorker() {
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  }
+
   // --- Boot ---
   function init() {
     loadData();
     bindEvents();
+    registerServiceWorker();
     renderBillTable();
     renderProductsTable();
     renderStockInSelect();
     renderSavedBillsTable();
-    el.scanSearch.focus();
+    if (window.innerWidth > 768) {
+      el.scanSearch.focus();
+    }
   }
 
   init();

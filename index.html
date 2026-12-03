@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#9b1717">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Samartha POS">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Shri Samartha CCTV — Billing &amp; Stock</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%239b1717'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M342 256h68a18 18 0 0 1 16 26l-36 72a18 18 0 0 1-31 2l-38-53'/%3E%3Cpath d='M348 198a18 18 0 0 1 8 24l-56 112a18 18 0 0 1-24 8L104 258a52 52 0 0 1-23-70l25-50a52 52 0 0 1 70-23z'/%3E%3Cpath d='M72 384h68a36 36 0 0 0 32-20l22-44'/%3E%3Cpath d='M72 420v-72'/%3E%3C/g%3E%3Ccircle cx='164' cy='198' r='18' fill='%23ffffff'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%239b1717'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M342 256h68a18 18 0 0 1 16 26l-36 72a18 18 0 0 1-31 2l-38-53'/%3E%3Cpath d='M348 198a18 18 0 0 1 8 24l-56 112a18 18 0 0 1-24 8L104 258a52 52 0 0 1-23-70l25-50a52 52 0 0 1 70-23z'/%3E%3Cpath d='M72 384h68a36 36 0 0 0 32-20l22-44'/%3E%3Cpath d='M72 420v-72'/%3E%3C/g%3E%3Ccircle cx='164' cy='198' r='18' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,13 +25,30 @@
 
       <nav class="tabs" role="tablist" aria-label="Primary Navigation">
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="new-bill">
-          New Bill
+          <svg class="tab-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/>
+            <line x1="9" y1="15" x2="15" y2="15"/>
+          </svg>
+          <span>New Bill</span>
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="products">
-          Products &amp; Stock
+          <svg class="tab-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+          <span>Products &amp; Stock</span>
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="saved-bills">
-          Saved Bills
+          <svg class="tab-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/>
+            <path d="M8 7h8"/>
+            <path d="M8 11h8"/>
+            <path d="M8 15h5"/>
+          </svg>
+          <span>Saved Bills</span>
         </button>
       </nav>
     </div>
@@ -42,7 +67,7 @@
           </div>
           <div class="field">
             <label for="bill-phone">Mobile No.</label>
-            <input type="tel" id="bill-phone" placeholder="e.g. 9876543210" maxlength="15" autocomplete="off">
+            <input type="tel" id="bill-phone" inputmode="numeric" placeholder="e.g. 9876543210" maxlength="15" autocomplete="off">
           </div>
           <div class="field">
             <label for="bill-address">Address (Optional)</label>
@@ -71,20 +96,35 @@
             <form id="scan-add-form" class="stack-form" novalidate>
               <div class="field autocomplete-wrap">
                 <label for="scan-search">Barcode / Product Search</label>
-                <input
-                  type="text"
-                  id="scan-search"
-                  placeholder="Scan barcode or type product name..."
-                  autocomplete="off"
-                  autofocus
-                >
+                <div class="scan-input-row">
+                  <input
+                    type="text"
+                    id="scan-search"
+                    placeholder="Scan barcode or type product..."
+                    autocomplete="off"
+                    autofocus
+                  >
+                  <button
+                    type="button"
+                    id="btn-camera-scan"
+                    class="btn btn-outline btn-camera"
+                    title="Scan with Camera"
+                    aria-label="Scan with Camera"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                      <circle cx="12" cy="13" r="3"/>
+                    </svg>
+                    <span>Scan with Camera</span>
+                  </button>
+                </div>
                 <div id="product-dropdown" class="autocomplete-list" hidden role="listbox"></div>
               </div>
 
               <div class="row-inline">
                 <div class="field qty-field">
                   <label for="scan-qty">Qty</label>
-                  <input type="number" id="scan-qty" value="1" min="1" step="1">
+                  <input type="number" id="scan-qty" inputmode="numeric" value="1" min="1" step="1">
                 </div>
                 <div class="field grow">
                   <label class="sr-only" for="btn-add-scanned">Add Item</label>
@@ -111,15 +151,15 @@
               <div class="manual-nums-grid">
                 <div class="field">
                   <label for="manual-rate">Rate (&#8377;) <span class="req">*</span></label>
-                  <input type="number" id="manual-rate" placeholder="0.00" min="0" step="0.01">
+                  <input type="number" id="manual-rate" inputmode="decimal" placeholder="0.00" min="0" step="0.01">
                 </div>
                 <div class="field">
                   <label for="manual-gst">GST %</label>
-                  <input type="number" id="manual-gst" value="18" min="0" max="100" step="0.01">
+                  <input type="number" id="manual-gst" inputmode="decimal" value="18" min="0" max="100" step="0.01">
                 </div>
                 <div class="field">
                   <label for="manual-qty">Qty</label>
-                  <input type="number" id="manual-qty" value="1" min="1" step="1">
+                  <input type="number" id="manual-qty" inputmode="numeric" value="1" min="1" step="1">
                 </div>
               </div>
 
@@ -137,7 +177,7 @@
             </div>
 
             <div class="table-scroll bill-table-scroll">
-              <table class="pos-table" id="bill-table">
+              <table class="pos-table mobile-cards-table" id="bill-table">
                 <thead>
                   <tr>
                     <th class="col-sr">#</th>
@@ -157,17 +197,17 @@
               </table>
             </div>
 
-            <!-- Bottom Action Bar -->
+            <!-- Bottom Action Bar (Sticky on Mobile) -->
             <div class="bill-bottom-bar">
-              <button type="button" id="btn-clear-bill" class="btn btn-outline" disabled>Clear Bill</button>
+              <button type="button" id="btn-clear-bill" class="btn btn-outline btn-clear-mobile" disabled>Clear Bill</button>
 
               <div class="bill-checkout-group">
                 <div class="totals-summary" aria-live="polite">
-                  <div class="sum-pair">
+                  <div class="sum-pair sum-sub">
                     <span class="sum-label">Subtotal</span>
                     <span class="sum-val tabular" id="bill-subtotal">&#8377;0.00</span>
                   </div>
-                  <div class="sum-pair">
+                  <div class="sum-pair sum-gst">
                     <span class="sum-label">GST</span>
                     <span class="sum-val tabular" id="bill-gst">&#8377;0.00</span>
                   </div>
@@ -190,7 +230,7 @@
 
     <!-- SCREEN 2: PRODUCTS & STOCK -->
     <section id="screen-products" class="screen" role="tabpanel" hidden>
-      <!-- Add / Edit Product Card (Single Row Form) -->
+      <!-- Add / Edit Product Card -->
       <div class="card">
         <div class="card-title-row">
           <h2 id="product-form-heading">Add / Edit Product</h2>
@@ -210,7 +250,7 @@
             <label for="prod-barcode">Barcode (Optional)</label>
             <input type="text" id="prod-barcode" placeholder="Scan / Type" autocomplete="off">
           </div>
-          <div class="field">
+          <div class="field prod-name-field">
             <label for="prod-name">Product Name <span class="req">*</span></label>
             <input type="text" id="prod-name" placeholder="e.g. CP Plus 2MP Dome Camera" autocomplete="off">
           </div>
@@ -220,15 +260,15 @@
           </div>
           <div class="field">
             <label for="prod-rate">Rate (&#8377;) <span class="req">*</span></label>
-            <input type="number" id="prod-rate" placeholder="0.00" min="0" step="0.01">
+            <input type="number" id="prod-rate" inputmode="decimal" placeholder="0.00" min="0" step="0.01">
           </div>
           <div class="field">
             <label for="prod-gst">GST %</label>
-            <input type="number" id="prod-gst" value="18" min="0" max="100" step="0.01">
+            <input type="number" id="prod-gst" inputmode="decimal" value="18" min="0" max="100" step="0.01">
           </div>
           <div class="field">
             <label for="prod-stock">Stock Qty <span class="req">*</span></label>
-            <input type="number" id="prod-stock" placeholder="0" min="0" step="1">
+            <input type="number" id="prod-stock" inputmode="numeric" placeholder="0" min="0" step="1">
           </div>
           <div class="field form-btn-end">
             <button type="submit" id="btn-save-product" class="btn btn-primary">Save Product</button>
@@ -253,9 +293,9 @@
           </div>
           <div class="field qty-in-field">
             <label class="sr-only" for="stock-in-qty">Qty to Add</label>
-            <input type="number" id="stock-in-qty" value="1" min="1" step="1" placeholder="Qty">
+            <input type="number" id="stock-in-qty" inputmode="numeric" value="1" min="1" step="1" placeholder="Qty">
           </div>
-          <button type="submit" class="btn btn-secondary">+ Add Stock</button>
+          <button type="submit" class="btn btn-secondary stock-in-submit">+ Add Stock</button>
         </form>
       </div>
 
@@ -272,7 +312,7 @@
         </div>
 
         <div class="table-scroll">
-          <table class="pos-table" id="products-table">
+          <table class="pos-table mobile-cards-table" id="products-table">
             <thead>
               <tr>
                 <th>Barcode</th>
@@ -308,7 +348,7 @@
         </div>
 
         <div class="table-scroll">
-          <table class="pos-table" id="bills-table">
+          <table class="pos-table mobile-cards-table" id="bills-table">
             <thead>
               <tr>
                 <th>Invoice No.</th>
@@ -343,6 +383,21 @@
       <!-- Populated dynamically -->
     </div>
   </section>
+
+  <!-- Camera Barcode Scanner Modal -->
+  <div id="camera-modal" class="dialog-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="camera-modal-title">
+    <div class="dialog-box camera-dialog">
+      <div class="camera-header">
+        <h3 id="camera-modal-title">Scan Product Barcode</h3>
+        <button type="button" id="btn-camera-close" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div class="camera-viewport">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-reticle" aria-hidden="true"></div>
+      </div>
+      <p id="camera-status" class="camera-status">Point your camera at a barcode...</p>
+    </div>
+  </div>
 
   <!-- Confirm Modal -->
   <div id="confirm-dialog" class="dialog-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="dialog-title">

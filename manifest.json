@@ -1,0 +1,19 @@
+{
+  "name": "Shri Samartha CCTV",
+  "short_name": "Samartha POS",
+  "description": "Billing & Stock Management POS for Shri Samartha CCTV",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#9b1717",
+  "background_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%239b1717'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M342 256h68a18 18 0 0 1 16 26l-36 72a18 18 0 0 1-31 2l-38-53'/%3E%3Cpath d='M348 198a18 18 0 0 1 8 24l-56 112a18 18 0 0 1-24 8L104 258a52 52 0 0 1-23-70l25-50a52 52 0 0 1 70-23z'/%3E%3Cpath d='M72 384h68a36 36 0 0 0 32-20l22-44'/%3E%3Cpath d='M72 420v-72'/%3E%3C/g%3E%3Ccircle cx='164' cy='198' r='18' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
