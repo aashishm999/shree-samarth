@@ -2,110 +2,117 @@
   "use strict";
 
   const STORAGE_KEYS = {
-    PRODUCTS: "products",
-    INVOICES: "invoices",
+    PRODUCTS: "ss_products",
+    INVOICES: "ss_invoices",
   };
 
   // --- Application State ---
   let products = [];
   let invoices = [];
-  let cart = []; // { uid, product_id, barcode, name, qty, rate, gst, selected }
-  let activeTab = "billing";
+  let cart = []; // { uid, product_id, barcode, name, hsn, qty, rate, gst }
+  let activeTab = "new-bill";
+  let selectedAutocompleteId = null;
+  let dropdownHighlightIndex = -1;
   let confirmResolver = null;
 
-  // --- DOM Elements ---
+  // --- DOM References ---
   const el = {
+    topBar: document.querySelector(".top-bar"),
+    workspace: document.querySelector(".workspace"),
     tabBtns: document.querySelectorAll(".tab-btn"),
-    tabPanels: {
-      billing: document.getElementById("tab-billing"),
-      stock: document.getElementById("tab-stock"),
-      invoices: document.getElementById("tab-invoices"),
+    screens: {
+      "new-bill": document.getElementById("screen-new-bill"),
+      products: document.getElementById("screen-products"),
+      "saved-bills": document.getElementById("screen-saved-bills"),
     },
 
-    // Billing Counter
+    // Screen 1: New Bill
     billCustomer: document.getElementById("bill-customer"),
     billPhone: document.getElementById("bill-phone"),
+    billAddress: document.getElementById("bill-address"),
     billType: document.getElementById("bill-type"),
 
-    scanForm: document.getElementById("barcode-scan-form"),
-    scanBarcode: document.getElementById("scan-barcode"),
+    scanAddForm: document.getElementById("scan-add-form"),
+    scanSearch: document.getElementById("scan-search"),
+    productDropdown: document.getElementById("product-dropdown"),
     scanQty: document.getElementById("scan-qty"),
 
-    manualForm: document.getElementById("manual-item-form"),
-    manualName: document.getElementById("manual-name"),
+    manualAddForm: document.getElementById("manual-add-form"),
+    manualDesc: document.getElementById("manual-desc"),
     manualRate: document.getElementById("manual-rate"),
     manualGst: document.getElementById("manual-gst"),
     manualQty: document.getElementById("manual-qty"),
 
-    cartCountBadge: document.getElementById("cart-count-badge"),
-    cartSelectAll: document.getElementById("cart-select-all"),
-    cartTbody: document.getElementById("cart-tbody"),
-    btnRemoveSelected: document.getElementById("btn-remove-selected"),
+    billItemCount: document.getElementById("bill-item-count"),
+    billTbody: document.getElementById("bill-tbody"),
     btnClearBill: document.getElementById("btn-clear-bill"),
     billSubtotal: document.getElementById("bill-subtotal"),
     billGst: document.getElementById("bill-gst"),
     billGrandTotal: document.getElementById("bill-grand-total"),
-    btnSaveBill: document.getElementById("btn-save-bill"),
+    btnPrintPreview: document.getElementById("btn-print-preview"),
+    btnSavePrint: document.getElementById("btn-save-print"),
 
-    // Stock Management
-    productFormTitle: document.getElementById("product-form-title"),
+    // Screen 2: Products & Stock
+    productFormHeading: document.getElementById("product-form-heading"),
     productForm: document.getElementById("product-form"),
-    prodEditId: document.getElementById("prod-edit-id"),
+    prodId: document.getElementById("prod-id"),
     prodBarcode: document.getElementById("prod-barcode"),
     prodName: document.getElementById("prod-name"),
+    prodHsn: document.getElementById("prod-hsn"),
     prodRate: document.getElementById("prod-rate"),
     prodGst: document.getElementById("prod-gst"),
     prodStock: document.getElementById("prod-stock"),
     btnSaveProduct: document.getElementById("btn-save-product"),
-    btnCancelEdit: document.getElementById("btn-cancel-edit"),
-
-    stockInForm: document.getElementById("stock-in-form"),
-    stockInBarcode: document.getElementById("stock-in-barcode"),
-    stockInQty: document.getElementById("stock-in-qty"),
+    btnCancelProdEdit: document.getElementById("btn-cancel-prod-edit"),
 
     btnExportBackup: document.getElementById("btn-export-backup"),
     inputImportBackup: document.getElementById("input-import-backup"),
-    btnResetData: document.getElementById("btn-reset-data"),
 
-    stockSummaryBadge: document.getElementById("stock-summary-badge"),
-    stockSearch: document.getElementById("stock-search"),
-    stockTbody: document.getElementById("stock-tbody"),
+    quickStockForm: document.getElementById("quick-stock-form"),
+    stockInSelect: document.getElementById("stock-in-select"),
+    stockInBarcode: document.getElementById("stock-in-barcode"),
+    stockInQty: document.getElementById("stock-in-qty"),
 
-    // Past Invoices
-    invoicesSummaryBadge: document.getElementById("invoices-summary-badge"),
-    invoicesTotalSales: document.getElementById("invoices-total-sales"),
-    invoiceSearch: document.getElementById("invoice-search"),
-    invoicesTbody: document.getElementById("invoices-tbody"),
+    productCountPill: document.getElementById("product-count-pill"),
+    productSearch: document.getElementById("product-search"),
+    productsTbody: document.getElementById("products-tbody"),
 
-    // Toasts & Modals
-    toastContainer: document.getElementById("toast-container"),
-    confirmModal: document.getElementById("confirm-modal"),
-    confirmTitle: document.getElementById("confirm-title"),
-    confirmMessage: document.getElementById("confirm-message"),
-    confirmCancel: document.getElementById("confirm-cancel"),
-    confirmOk: document.getElementById("confirm-ok"),
+    // Screen 3: Saved Bills
+    savedBillsCount: document.getElementById("saved-bills-count"),
+    billsSearch: document.getElementById("bills-search"),
+    billsTbody: document.getElementById("bills-tbody"),
 
-    invoiceModal: document.getElementById("invoice-modal"),
-    invoicePrintArea: document.getElementById("invoice-print-area"),
-    btnPrintInvoice: document.getElementById("btn-print-invoice"),
-    btnCloseInvoice: document.getElementById("btn-close-invoice"),
+    // Print View
+    printView: document.getElementById("print-view"),
+    printViewStatus: document.getElementById("print-view-status"),
+    btnPrintBack: document.getElementById("btn-print-back"),
+    btnPrintNow: document.getElementById("btn-print-now"),
+    invoiceSheet: document.getElementById("invoice-sheet"),
+
+    // Confirm Dialog & Toast
+    confirmDialog: document.getElementById("confirm-dialog"),
+    dialogTitle: document.getElementById("dialog-title"),
+    dialogMessage: document.getElementById("dialog-message"),
+    dialogCancel: document.getElementById("dialog-cancel"),
+    dialogOk: document.getElementById("dialog-ok"),
+    toastStack: document.getElementById("toast-stack"),
   };
 
-  // --- Utilities ---
+  // --- Numeric & Formatting Helpers ---
   function round2(num) {
     return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
   }
 
-  const inrFormatter = new Intl.NumberFormat("en-IN", {
+  const inrFormat = new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 
-  function formatCurrency(val) {
-    return "\u20B9" + inrFormatter.format(round2(val || 0));
+  function formatINR(val) {
+    return "\u20B9" + inrFormat.format(round2(val || 0));
   }
 
-  function formatNumberPlain(val) {
+  function formatQtyOrRate(val) {
     const n = round2(val || 0);
     return Number.isInteger(n) ? String(n) : n.toFixed(2);
   }
@@ -127,7 +134,7 @@
   }
 
   /**
-   * Strict numeric parser rejecting empty strings, NaN, Infinity, and out-of-range values.
+   * Strict numeric validation: rejects empty strings, NaN, Infinity, and out-of-range values.
    */
   function parseStrictNumber(raw, { min = 0, max = Infinity, allowZero = true } = {}) {
     if (raw === null || raw === undefined) return null;
@@ -144,7 +151,7 @@
     return String(n).padStart(2, "0");
   }
 
-  function formatInvoiceTimestamp(dateObj) {
+  function formatTimestamp(dateObj) {
     const dd = pad2(dateObj.getDate());
     const mm = pad2(dateObj.getMonth() + 1);
     const yyyy = dateObj.getFullYear();
@@ -156,113 +163,144 @@
     return `${dd}-${mm}-${yyyy} ${pad2(hours)}:${minutes} ${ampm}`;
   }
 
-  function generateInvoiceNumber(dateObj) {
-    const yyyy = dateObj.getFullYear();
-    const mm = pad2(dateObj.getMonth() + 1);
-    const dd = pad2(dateObj.getDate());
-    const hh = pad2(dateObj.getHours());
-    const min = pad2(dateObj.getMinutes());
-    const ss = pad2(dateObj.getSeconds());
-    const baseNo = `SS-${yyyy}${mm}${dd}-${hh}${min}${ss}`;
-
-    if (!invoices.some((inv) => inv.invoice_no === baseNo)) {
-      return baseNo;
+  function generateInvoiceNo(dateObj) {
+    const base =
+      `SS-${dateObj.getFullYear()}${pad2(dateObj.getMonth() + 1)}${pad2(dateObj.getDate())}` +
+      `-${pad2(dateObj.getHours())}${pad2(dateObj.getMinutes())}${pad2(dateObj.getSeconds())}`;
+    if (!invoices.some((inv) => inv.invoice_no === base)) {
+      return base;
     }
-    let counter = 1;
-    while (invoices.some((inv) => inv.invoice_no === `${baseNo}-${counter}`)) {
-      counter += 1;
+    let idx = 1;
+    while (invoices.some((inv) => inv.invoice_no === `${base}-${idx}`)) {
+      idx += 1;
     }
-    return `${baseNo}-${counter}`;
+    return `${base}-${idx}`;
   }
 
+  /**
+   * Converts a non-negative rupee amount into Indian English words.
+   */
+  function amountToWords(amount) {
+    const clean = round2(Math.max(0, Number(amount) || 0));
+    const whole = Math.floor(clean);
+    const paise = Math.round((clean - whole) * 100);
+
+    const ones = [
+      "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+      "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+      "Seventeen", "Eighteen", "Nineteen",
+    ];
+    const tens = [
+      "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety",
+    ];
+
+    function twoDigits(n) {
+      if (n === 0) return "";
+      if (n < 20) return ones[n];
+      return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+    }
+
+    function threeDigits(n) {
+      if (n === 0) return "";
+      const h = Math.floor(n / 100);
+      const rem = n % 100;
+      const parts = [];
+      if (h > 0) parts.push(`${ones[h]} Hundred`);
+      if (rem > 0) parts.push(twoDigits(rem));
+      return parts.join(" ");
+    }
+
+    function integerToIndianWords(num) {
+      if (num === 0) return "Zero";
+      const crore = Math.floor(num / 10000000);
+      const lakh = Math.floor((num % 10000000) / 100000);
+      const thousand = Math.floor((num % 100000) / 1000);
+      const rest = num % 1000;
+
+      const segments = [];
+      if (crore > 0) segments.push(`${integerToIndianWords(crore)} Crore`);
+      if (lakh > 0) segments.push(`${twoDigits(lakh)} Lakh`);
+      if (thousand > 0) segments.push(`${twoDigits(thousand)} Thousand`);
+      if (rest > 0) segments.push(threeDigits(rest));
+      return segments.join(" ");
+    }
+
+    let result = `Rupees ${integerToIndianWords(whole)}`;
+    if (paise > 0) {
+      result += ` and ${twoDigits(paise)} Paise`;
+    }
+    return `${result} Only`;
+  }
+
+  // --- Notifications & Dialog ---
   function showToast(message, type = "info") {
-    const toast = document.createElement("div");
-    toast.className = `toast toast-${type}`;
-    toast.textContent = message;
-    el.toastContainer.appendChild(toast);
+    const node = document.createElement("div");
+    node.className = `toast toast-${type}`;
+    node.textContent = message;
+    el.toastStack.appendChild(node);
 
     setTimeout(() => {
-      toast.style.opacity = "0";
-      toast.style.transform = "translateY(6px)";
-      toast.style.transition = "opacity 0.18s ease, transform 0.18s ease";
-      setTimeout(() => toast.remove(), 200);
-    }, 3400);
+      node.remove();
+    }, 3200);
   }
 
-  function showConfirm(message, title = "Confirm Action", confirmLabel = "Confirm") {
+  function showConfirm(message, title = "Confirm") {
     return new Promise((resolve) => {
       confirmResolver = resolve;
-      el.confirmTitle.textContent = title;
-      el.confirmMessage.textContent = message;
-      el.confirmOk.textContent = confirmLabel;
-      el.confirmModal.hidden = false;
-      el.confirmOk.focus();
+      el.dialogTitle.textContent = title;
+      el.dialogMessage.textContent = message;
+      el.confirmDialog.hidden = false;
+      el.dialogOk.focus();
     });
   }
 
-  function closeConfirm(result) {
-    el.confirmModal.hidden = true;
+  function resolveConfirm(choice) {
+    el.confirmDialog.hidden = true;
     if (confirmResolver) {
-      const resolver = confirmResolver;
+      const fn = confirmResolver;
       confirmResolver = null;
-      resolver(result);
+      fn(choice);
     }
   }
 
-  // --- Persistence ---
-  function loadStorage() {
-    try {
-      const rawProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-      const parsedProducts = rawProducts ? JSON.parse(rawProducts) : [];
-      products = Array.isArray(parsedProducts) ? parsedProducts.map(sanitizeProduct).filter(Boolean) : [];
-    } catch {
-      products = [];
-    }
-
-    try {
-      const rawInvoices = localStorage.getItem(STORAGE_KEYS.INVOICES);
-      const parsedInvoices = rawInvoices ? JSON.parse(rawInvoices) : [];
-      invoices = Array.isArray(parsedInvoices) ? parsedInvoices.map(sanitizeInvoice).filter(Boolean) : [];
-    } catch {
-      invoices = [];
-    }
-  }
-
-  function sanitizeProduct(p) {
-    if (!p || typeof p !== "object") return null;
-    const name = String(p.name || "").trim();
-    const rate = parseStrictNumber(p.rate, { min: 0, allowZero: true });
-    const gst = p.gst === undefined || p.gst === null || String(p.gst).trim() === ""
-      ? 18
-      : parseStrictNumber(p.gst, { min: 0, max: 100, allowZero: true });
-    const stock = parseStrictNumber(p.stock, { min: 0, allowZero: true });
+  // --- LocalStorage Persistence ---
+  function sanitizeProduct(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const name = String(raw.name || "").trim();
+    const rate = parseStrictNumber(raw.rate, { min: 0, allowZero: true });
+    const gstRaw = raw.gst === undefined || raw.gst === null || String(raw.gst).trim() === "" ? 18 : raw.gst;
+    const gst = parseStrictNumber(gstRaw, { min: 0, max: 100, allowZero: true });
+    const stock = parseStrictNumber(raw.stock, { min: 0, allowZero: true });
 
     if (!name || rate === null || gst === null || stock === null) return null;
     return {
-      id: p.id ? String(p.id) : generateId("prod"),
-      barcode: String(p.barcode || "").trim(),
+      id: raw.id ? String(raw.id) : generateId("prod"),
+      barcode: String(raw.barcode || "").trim(),
       name,
+      hsn: String(raw.hsn || "").trim(),
       rate: round2(rate),
       gst: round2(gst),
       stock: round2(stock),
     };
   }
 
-  function sanitizeInvoice(inv) {
-    if (!inv || typeof inv !== "object") return null;
-    if (!inv.invoice_no || !Array.isArray(inv.items)) return null;
+  function sanitizeInvoice(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (!raw.invoice_no || !Array.isArray(raw.items)) return null;
     return {
-      invoice_no: String(inv.invoice_no),
-      date: String(inv.date || ""),
-      customer: String(inv.customer || "Walk-in Customer"),
-      phone: String(inv.phone || ""),
-      gst_enabled: Boolean(inv.gst_enabled),
-      subtotal: round2(Number(inv.subtotal) || 0),
-      gst_amount: round2(Number(inv.gst_amount) || 0),
-      grand_total: round2(Number(inv.grand_total) || 0),
-      items: inv.items.map((item) => ({
+      invoice_no: String(raw.invoice_no),
+      date: String(raw.date || ""),
+      customer: String(raw.customer || "Walk-in Customer"),
+      phone: String(raw.phone || ""),
+      address: String(raw.address || ""),
+      gst_enabled: Boolean(raw.gst_enabled),
+      subtotal: round2(Number(raw.subtotal) || 0),
+      gst_amount: round2(Number(raw.gst_amount) || 0),
+      grand_total: round2(Number(raw.grand_total) || 0),
+      items: raw.items.map((item) => ({
         product_id: item.product_id ?? null,
         name: String(item.name || "Item"),
+        hsn: String(item.hsn || ""),
         qty: round2(Number(item.qty) || 0),
         rate: round2(Number(item.rate) || 0),
         gst: round2(Number(item.gst) || 0),
@@ -271,128 +309,138 @@
     };
   }
 
-  function saveProducts() {
+  function loadData() {
+    try {
+      const rawProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+      const parsed = rawProducts ? JSON.parse(rawProducts) : [];
+      products = Array.isArray(parsed) ? parsed.map(sanitizeProduct).filter(Boolean) : [];
+    } catch {
+      products = [];
+    }
+
+    try {
+      const rawInvoices = localStorage.getItem(STORAGE_KEYS.INVOICES);
+      const parsed = rawInvoices ? JSON.parse(rawInvoices) : [];
+      invoices = Array.isArray(parsed) ? parsed.map(sanitizeInvoice).filter(Boolean) : [];
+    } catch {
+      invoices = [];
+    }
+  }
+
+  function persistProducts() {
     localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
   }
 
-  function saveInvoices() {
+  function persistInvoices() {
     localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
   }
 
   // --- Navigation ---
-  function switchTab(tabName) {
-    activeTab = tabName;
+  function switchTab(tabKey) {
+    activeTab = tabKey;
     el.tabBtns.forEach((btn) => {
-      const isActive = btn.dataset.tab === tabName;
-      btn.classList.toggle("active", isActive);
-      btn.setAttribute("aria-selected", String(isActive));
+      const active = btn.dataset.tab === tabKey;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
     });
 
-    Object.entries(el.tabPanels).forEach(([key, panel]) => {
-      const show = key === tabName;
-      panel.hidden = !show;
-      panel.classList.toggle("active", show);
+    Object.entries(el.screens).forEach(([key, screen]) => {
+      const show = key === tabKey;
+      screen.hidden = !show;
+      screen.classList.toggle("active", show);
     });
 
-    if (tabName === "billing") {
-      renderCart();
-      setTimeout(() => el.scanBarcode.focus(), 20);
-    } else if (tabName === "stock") {
-      renderStockTable();
-    } else if (tabName === "invoices") {
-      renderInvoicesTable();
+    if (tabKey === "new-bill") {
+      renderBillTable();
+      setTimeout(() => el.scanSearch.focus(), 10);
+    } else if (tabKey === "products") {
+      renderProductsTable();
+      renderStockInSelect();
+    } else if (tabKey === "saved-bills") {
+      renderSavedBillsTable();
     }
   }
 
-  // --- Cart Calculations & Rendering ---
+  // --- Screen 1: New Bill Logic ---
   function isGstEnabled() {
     return el.billType.value === "with_gst";
   }
 
-  function calcLine(item, gstEnabled) {
+  function computeLine(item, gstEnabled) {
     const base = round2(item.qty * item.rate);
     const tax = gstEnabled ? round2(base * (item.gst / 100)) : 0;
     const amount = round2(base + tax);
     return { base, tax, amount };
   }
 
-  function calculateCartTotals() {
+  function computeBillTotals() {
     const gstEnabled = isGstEnabled();
     let subtotal = 0;
     let gstAmount = 0;
 
-    cart.forEach((item) => {
-      const line = calcLine(item, gstEnabled);
+    for (const item of cart) {
+      const line = computeLine(item, gstEnabled);
       subtotal = round2(subtotal + line.base);
       gstAmount = round2(gstAmount + line.tax);
-    });
+    }
 
-    const grandTotal = round2(subtotal + gstAmount);
-    return { subtotal, gstAmount, grandTotal, gstEnabled };
+    return {
+      gstEnabled,
+      subtotal,
+      gstAmount,
+      grandTotal: round2(subtotal + gstAmount),
+    };
   }
 
-  function renderCart() {
-    const gstEnabled = isGstEnabled();
-    const { subtotal, gstAmount, grandTotal } = calculateCartTotals();
+  function renderBillTable() {
+    const { gstEnabled, subtotal, gstAmount, grandTotal } = computeBillTotals();
 
-    el.billSubtotal.textContent = formatCurrency(subtotal);
-    el.billGst.textContent = formatCurrency(gstAmount);
-    el.billGrandTotal.textContent = formatCurrency(grandTotal);
+    el.billSubtotal.textContent = formatINR(subtotal);
+    el.billGst.textContent = formatINR(gstAmount);
+    el.billGrandTotal.textContent = formatINR(grandTotal);
+    el.billItemCount.textContent = `${cart.length} ${cart.length === 1 ? "item" : "items"}`;
+    el.btnClearBill.disabled = cart.length === 0;
 
-    const totalItems = cart.length;
-    el.cartCountBadge.textContent = `${totalItems} ${totalItems === 1 ? "item" : "items"}`;
-
-    const hasItems = totalItems > 0;
-    const anySelected = cart.some((item) => item.selected);
-    el.btnClearBill.disabled = !hasItems;
-    el.btnRemoveSelected.disabled = !anySelected;
-    el.cartSelectAll.checked = hasItems && cart.every((item) => item.selected);
-    el.cartSelectAll.indeterminate = hasItems && anySelected && !el.cartSelectAll.checked;
-
-    if (!hasItems) {
-      el.cartTbody.innerHTML = `
-        <tr class="empty-row">
-          <td colspan="7">Cart is empty. Scan a barcode or add a manual item above.</td>
+    if (cart.length === 0) {
+      el.billTbody.innerHTML = `
+        <tr class="empty-state">
+          <td colspan="7">No items added yet. Scan a barcode, search a product, or add a custom item.</td>
         </tr>
       `;
       return;
     }
 
-    el.cartTbody.innerHTML = cart
-      .map((item) => {
-        const line = calcLine(item, gstEnabled);
+    el.billTbody.innerHTML = cart
+      .map((item, idx) => {
+        const line = computeLine(item, gstEnabled);
         const prod = item.product_id ? products.find((p) => p.id === item.product_id) : null;
-        const stockHint = item.product_id
-          ? prod
-            ? `Stock: ${formatNumberPlain(prod.stock)}${item.barcode ? ` \u2022 ${escapeHtml(item.barcode)}` : ""}`
-            : "Product removed from inventory"
-          : "Manual item";
-
-        const gstDisplay = gstEnabled ? `${formatNumberPlain(item.gst)}%` : "0% (Off)";
+        const subParts = [];
+        if (item.hsn) subParts.push(`HSN: ${escapeHtml(item.hsn)}`);
+        if (item.product_id) {
+          subParts.push(prod ? `Avail: ${formatQtyOrRate(prod.stock)}` : "Removed from stock");
+        } else {
+          subParts.push("Custom");
+        }
 
         return `
           <tr data-uid="${escapeHtml(item.uid)}">
-            <td class="col-check">
-              <input type="checkbox" class="cart-row-check" ${item.selected ? "checked" : ""} aria-label="Select ${escapeHtml(item.name)}">
-            </td>
+            <td class="col-sr tabular">${idx + 1}</td>
             <td>
-              <div class="item-name-cell">
-                <strong>${escapeHtml(item.name)}</strong>
-                <span class="item-meta">${stockHint}</span>
-              </div>
+              <strong>${escapeHtml(item.name)}</strong>
+              <span class="item-sub">${subParts.join(" \u2022 ")}</span>
             </td>
             <td class="col-qty">
-              <div class="qty-stepper">
-                <button type="button" class="qty-step-btn qty-dec" aria-label="Decrease quantity">-</button>
-                <input type="number" class="qty-input-inline tabular" value="${formatNumberPlain(item.qty)}" min="1" step="1" aria-label="Quantity for ${escapeHtml(item.name)}">
-                <button type="button" class="qty-step-btn qty-inc" aria-label="Increase quantity">+</button>
+              <div class="qty-control">
+                <button type="button" class="qty-btn qty-dec" aria-label="Decrease quantity">&minus;</button>
+                <input type="number" class="qty-inline tabular" value="${formatQtyOrRate(item.qty)}" min="1" step="1" aria-label="Quantity">
+                <button type="button" class="qty-btn qty-inc" aria-label="Increase quantity">+</button>
               </div>
             </td>
-            <td class="num">${formatCurrency(item.rate)}</td>
-            <td class="num">${gstDisplay}</td>
-            <td class="num"><strong>${formatCurrency(line.amount)}</strong></td>
-            <td class="col-action">
-              <button type="button" class="btn btn-danger-outline btn-sm btn-remove-row">Remove</button>
+            <td class="num">${formatINR(item.rate)}</td>
+            <td class="num">${gstEnabled ? `${formatQtyOrRate(item.gst)}%` : "0%"}</td>
+            <td class="num"><strong>${formatINR(line.amount)}</strong></td>
+            <td class="col-del">
+              <button type="button" class="remove-x-btn" title="Remove item" aria-label="Remove ${escapeHtml(item.name)}">&times;</button>
             </td>
           </tr>
         `;
@@ -400,88 +448,162 @@
       .join("");
   }
 
-  // --- Billing Actions ---
-  function handleBarcodeScan(e) {
-    e.preventDefault();
-    const barcode = el.scanBarcode.value.trim();
-    if (!barcode) {
-      showToast("Please enter or scan a barcode.", "warning");
-      el.scanBarcode.focus();
+  function addProductToBill(product, qtyToAdd) {
+    const existing = cart.find((c) => c.product_id === product.id);
+    const currentQty = existing ? existing.qty : 0;
+    const nextQty = round2(currentQty + qtyToAdd);
+
+    if (nextQty > product.stock) {
+      showToast(
+        `Insufficient stock for "${product.name}". Available: ${formatQtyOrRate(product.stock)}, In Bill: ${formatQtyOrRate(currentQty)}.`,
+        "error"
+      );
+      return false;
+    }
+
+    if (existing) {
+      existing.qty = nextQty;
+      existing.rate = product.rate;
+      existing.gst = product.gst;
+      existing.name = product.name;
+      existing.hsn = product.hsn;
+    } else {
+      cart.push({
+        uid: generateId("item"),
+        product_id: product.id,
+        barcode: product.barcode,
+        name: product.name,
+        hsn: product.hsn,
+        qty: round2(qtyToAdd),
+        rate: product.rate,
+        gst: product.gst,
+      });
+    }
+
+    renderBillTable();
+    return true;
+  }
+
+  // Autocomplete Dropdown for Barcode / Product Search
+  function getMatchingProducts(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return products.slice(0, 15);
+    return products
+      .filter((p) => p.name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q))
+      .slice(0, 15);
+  }
+
+  function renderAutocomplete() {
+    const matches = getMatchingProducts(el.scanSearch.value);
+    if (matches.length === 0) {
+      el.productDropdown.hidden = true;
+      el.productDropdown.innerHTML = "";
+      dropdownHighlightIndex = -1;
       return;
     }
 
-    const scanQty = parseStrictNumber(el.scanQty.value, { min: 0, allowZero: false });
-    if (scanQty === null) {
-      showToast("Quantity must be a valid number greater than 0.", "error");
+    if (dropdownHighlightIndex >= matches.length) {
+      dropdownHighlightIndex = 0;
+    }
+
+    el.productDropdown.innerHTML = matches
+      .map((p, idx) => {
+        const activeCls = idx === dropdownHighlightIndex ? "is-active" : "";
+        const sub = `${p.barcode ? `Barcode: ${escapeHtml(p.barcode)} \u2022 ` : "No Barcode \u2022 "}Stock: ${formatQtyOrRate(p.stock)}`;
+        return `
+          <button type="button" class="autocomplete-item ${activeCls}" data-prod-id="${escapeHtml(p.id)}" role="option">
+            <span class="ac-main">
+              <span class="ac-name">${escapeHtml(p.name)}</span>
+              <span class="ac-sub">${sub}</span>
+            </span>
+            <span class="ac-right">${formatINR(p.rate)}</span>
+          </button>
+        `;
+      })
+      .join("");
+    el.productDropdown.hidden = false;
+  }
+
+  function closeAutocomplete() {
+    el.productDropdown.hidden = true;
+    dropdownHighlightIndex = -1;
+  }
+
+  function handleScanAddSubmit(e) {
+    e.preventDefault();
+    const rawQuery = el.scanSearch.value.trim();
+    if (!rawQuery) {
+      showToast("Scan a barcode or select a product.", "warning");
+      el.scanSearch.focus();
+      return;
+    }
+
+    const qty = parseStrictNumber(el.scanQty.value, { min: 0, allowZero: false });
+    if (qty === null) {
+      showToast("Quantity must be greater than 0.", "error");
       el.scanQty.focus();
       return;
     }
 
-    const product = products.find((p) => p.barcode === barcode);
-    if (!product) {
-      showToast(`No product found for barcode "${barcode}".`, "error");
-      el.scanBarcode.select();
+    // 1. Exact barcode match (USB scanner workflow)
+    let target = products.find((p) => p.barcode && p.barcode === rawQuery);
+
+    // 2. Selected autocomplete item
+    if (!target && selectedAutocompleteId) {
+      const picked = products.find((p) => p.id === selectedAutocompleteId);
+      if (picked && picked.name.toLowerCase() === rawQuery.toLowerCase()) {
+        target = picked;
+      }
+    }
+
+    // 3. Highlighted dropdown item or exact name match
+    if (!target && !el.productDropdown.hidden && dropdownHighlightIndex >= 0) {
+      const matches = getMatchingProducts(rawQuery);
+      if (matches[dropdownHighlightIndex]) {
+        target = matches[dropdownHighlightIndex];
+      }
+    }
+    if (!target) {
+      target = products.find((p) => p.name.toLowerCase() === rawQuery.toLowerCase());
+    }
+
+    if (!target) {
+      showToast(`No product found for "${rawQuery}".`, "error");
+      el.scanSearch.select();
       return;
     }
 
-    const existingItem = cart.find((item) => item.product_id === product.id);
-    const existingCartQty = existingItem ? existingItem.qty : 0;
-    const requestedTotalQty = round2(existingCartQty + scanQty);
-
-    if (requestedTotalQty > product.stock) {
-      showToast(
-        `Insufficient stock for "${product.name}". Available: ${formatNumberPlain(product.stock)}, In Cart: ${formatNumberPlain(existingCartQty)}.`,
-        "error"
-      );
-      el.scanBarcode.select();
-      return;
-    }
-
-    if (existingItem) {
-      existingItem.qty = requestedTotalQty;
-      existingItem.rate = product.rate;
-      existingItem.gst = product.gst;
-      existingItem.name = product.name;
-      existingItem.barcode = product.barcode;
+    if (addProductToBill(target, qty)) {
+      el.scanSearch.value = "";
+      el.scanQty.value = "1";
+      selectedAutocompleteId = null;
+      closeAutocomplete();
+      el.scanSearch.focus();
+      showToast(`Added ${formatQtyOrRate(qty)} \u00D7 ${target.name}`, "success");
     } else {
-      cart.push({
-        uid: generateId("cart"),
-        product_id: product.id,
-        barcode: product.barcode,
-        name: product.name,
-        qty: round2(scanQty),
-        rate: product.rate,
-        gst: product.gst,
-        selected: false,
-      });
+      el.scanSearch.select();
     }
-
-    el.scanBarcode.value = "";
-    el.scanQty.value = "1";
-    el.scanBarcode.focus();
-    renderCart();
-    showToast(`Added ${formatNumberPlain(scanQty)} x ${product.name}`, "success");
   }
 
-  function handleManualAdd(e) {
+  function handleManualAddSubmit(e) {
     e.preventDefault();
-    const name = el.manualName.value.trim();
+    const name = el.manualDesc.value.trim();
     const rate = parseStrictNumber(el.manualRate.value, { min: 0, allowZero: true });
     const gst = parseStrictNumber(el.manualGst.value, { min: 0, max: 100, allowZero: true });
     const qty = parseStrictNumber(el.manualQty.value, { min: 0, allowZero: false });
 
     if (!name) {
-      showToast("Please enter an item or service name.", "error");
-      el.manualName.focus();
+      showToast("Please enter an Item Description.", "error");
+      el.manualDesc.focus();
       return;
     }
     if (rate === null) {
-      showToast("Please enter a valid non-negative Rate.", "error");
+      showToast("Rate must be a valid non-negative number.", "error");
       el.manualRate.focus();
       return;
     }
     if (gst === null) {
-      showToast("Please enter a valid GST % between 0 and 100.", "error");
+      showToast("GST % must be between 0 and 100.", "error");
       el.manualGst.focus();
       return;
     }
@@ -492,157 +614,83 @@
     }
 
     cart.push({
-      uid: generateId("manual"),
+      uid: generateId("custom"),
       product_id: null,
       barcode: "",
       name,
+      hsn: "",
       qty: round2(qty),
       rate: round2(rate),
       gst: round2(gst),
-      selected: false,
     });
 
-    el.manualName.value = "";
+    el.manualDesc.value = "";
     el.manualRate.value = "";
     el.manualGst.value = "18";
     el.manualQty.value = "1";
-    renderCart();
-    showToast(`Added manual item: ${name}`, "success");
-    el.scanBarcode.focus();
+    renderBillTable();
+    el.scanSearch.focus();
+    showToast(`Added "${name}"`, "success");
   }
 
-  function updateCartItemQty(uid, newQty) {
+  function updateBillItemQty(uid, rawQty) {
     const item = cart.find((c) => c.uid === uid);
     if (!item) return;
 
-    const validQty = parseStrictNumber(newQty, { min: 0, allowZero: false });
+    const validQty = parseStrictNumber(rawQty, { min: 0, allowZero: false });
     if (validQty === null) {
       showToast("Quantity must be greater than 0.", "error");
-      renderCart();
+      renderBillTable();
       return;
     }
 
     if (item.product_id) {
-      const product = products.find((p) => p.id === item.product_id);
-      if (!product) {
-        showToast(`"${item.name}" is no longer in inventory. Please remove it from cart.`, "error");
-        renderCart();
+      const prod = products.find((p) => p.id === item.product_id);
+      if (!prod) {
+        showToast(`"${item.name}" is no longer in inventory. Remove it from the bill.`, "error");
+        renderBillTable();
         return;
       }
-
-      const otherQty = cart
-        .filter((c) => c.product_id === item.product_id && c.uid !== item.uid)
-        .reduce((sum, c) => sum + c.qty, 0);
-
-      if (round2(otherQty + validQty) > product.stock) {
-        showToast(
-          `Only ${formatNumberPlain(product.stock)} available in stock for "${product.name}".`,
-          "error"
-        );
-        renderCart();
+      if (validQty > prod.stock) {
+        showToast(`Only ${formatQtyOrRate(prod.stock)} available for "${prod.name}".`, "error");
+        renderBillTable();
         return;
       }
     }
 
     item.qty = round2(validQty);
-    renderCart();
-  }
-
-  async function handleRemoveSelected() {
-    const selectedCount = cart.filter((c) => c.selected).length;
-    if (selectedCount === 0) return;
-
-    const ok = await showConfirm(
-      `Remove ${selectedCount} selected ${selectedCount === 1 ? "item" : "items"} from the bill?`,
-      "Remove Selected Items",
-      "Remove"
-    );
-    if (!ok) return;
-
-    cart = cart.filter((c) => !c.selected);
-    renderCart();
-    el.scanBarcode.focus();
+    renderBillTable();
   }
 
   async function handleClearBill() {
     if (cart.length === 0) return;
-    const ok = await showConfirm(
-      "Clear all items from the current bill?",
-      "Clear Bill",
-      "Clear Bill"
-    );
+    const ok = await showConfirm("Clear all items from the current bill?", "Clear Bill");
     if (!ok) return;
 
     cart = [];
-    renderCart();
-    el.scanBarcode.focus();
-    showToast("Bill cleared.", "info");
+    renderBillTable();
+    el.scanSearch.focus();
   }
 
-  function handleSaveBill() {
-    if (cart.length === 0) {
-      showToast("Cart is empty. Add items before saving the bill.", "warning");
-      el.scanBarcode.focus();
-      return;
-    }
-
-    // Aggregate quantities per product_id and re-verify stock
-    const qtyByProduct = new Map();
-    for (const item of cart) {
-      if (item.qty <= 0 || !Number.isFinite(item.qty)) {
-        showToast(`Invalid quantity for "${item.name}".`, "error");
-        return;
-      }
-      if (item.product_id) {
-        const current = qtyByProduct.get(item.product_id) || 0;
-        qtyByProduct.set(item.product_id, round2(current + item.qty));
-      }
-    }
-
-    for (const [productId, totalQty] of qtyByProduct.entries()) {
-      const product = products.find((p) => p.id === productId);
-      if (!product) {
-        showToast("One or more cart products no longer exist in inventory. Please review the cart.", "error");
-        return;
-      }
-      if (totalQty > product.stock) {
-        showToast(
-          `Stock changed: "${product.name}" only has ${formatNumberPlain(product.stock)} in stock (bill requires ${formatNumberPlain(totalQty)}).`,
-          "error"
-        );
-        return;
-      }
-    }
-
-    // Deduct stock
-    for (const [productId, totalQty] of qtyByProduct.entries()) {
-      const product = products.find((p) => p.id === productId);
-      if (product) {
-        product.stock = Math.max(0, round2(product.stock - totalQty));
-      }
-    }
-    saveProducts();
-
+  function buildInvoiceObject({ isPreview }) {
     const now = new Date();
-    const gstEnabled = isGstEnabled();
-    const { subtotal, gstAmount, grandTotal } = calculateCartTotals();
-    const customerName = el.billCustomer.value.trim() || "Walk-in Customer";
-    const phone = el.billPhone.value.trim();
-
-    const invoice = {
-      invoice_no: generateInvoiceNumber(now),
-      date: formatInvoiceTimestamp(now),
-      customer: customerName,
-      phone,
+    const { gstEnabled, subtotal, gstAmount, grandTotal } = computeBillTotals();
+    return {
+      invoice_no: isPreview ? "PREVIEW" : generateInvoiceNo(now),
+      date: formatTimestamp(now),
+      customer: el.billCustomer.value.trim() || "Walk-in Customer",
+      phone: el.billPhone.value.trim(),
+      address: el.billAddress.value.trim(),
       gst_enabled: gstEnabled,
       subtotal,
       gst_amount: gstAmount,
       grand_total: grandTotal,
       items: cart.map((item) => {
-        const line = calcLine(item, gstEnabled);
+        const line = computeLine(item, gstEnabled);
         return {
           product_id: item.product_id,
           name: item.name,
+          hsn: item.hsn || "",
           qty: item.qty,
           rate: item.rate,
           gst: gstEnabled ? item.gst : 0,
@@ -650,41 +698,100 @@
         };
       }),
     };
+  }
 
+  function handlePrintPreview() {
+    if (cart.length === 0) {
+      showToast("Add items to preview the bill.", "warning");
+      el.scanSearch.focus();
+      return;
+    }
+    const previewInvoice = buildInvoiceObject({ isPreview: true });
+    openPrintView(previewInvoice, { isPreview: true });
+  }
+
+  function handleSaveAndPrintBill() {
+    if (cart.length === 0) {
+      showToast("Add items before saving the bill.", "warning");
+      el.scanSearch.focus();
+      return;
+    }
+
+    // Aggregate quantities per product_id and validate against live stock
+    const qtyMap = new Map();
+    for (const item of cart) {
+      if (item.qty <= 0 || !Number.isFinite(item.qty)) {
+        showToast(`Invalid quantity for "${item.name}".`, "error");
+        return;
+      }
+      if (item.product_id) {
+        qtyMap.set(item.product_id, round2((qtyMap.get(item.product_id) || 0) + item.qty));
+      }
+    }
+
+    for (const [prodId, neededQty] of qtyMap.entries()) {
+      const prod = products.find((p) => p.id === prodId);
+      if (!prod) {
+        showToast("One of the billed products was deleted from inventory. Please review the bill.", "error");
+        return;
+      }
+      if (neededQty > prod.stock) {
+        showToast(
+          `Insufficient stock for "${prod.name}" (Available: ${formatQtyOrRate(prod.stock)}, Needed: ${formatQtyOrRate(neededQty)}).`,
+          "error"
+        );
+        return;
+      }
+    }
+
+    // Deduct sold stock
+    for (const [prodId, neededQty] of qtyMap.entries()) {
+      const prod = products.find((p) => p.id === prodId);
+      if (prod) {
+        prod.stock = Math.max(0, round2(prod.stock - neededQty));
+      }
+    }
+    persistProducts();
+
+    const invoice = buildInvoiceObject({ isPreview: false });
     invoices.unshift(invoice);
-    saveInvoices();
+    persistInvoices();
 
-    // Reset billing fields
+    // Reset bill form
     cart = [];
     el.billCustomer.value = "";
     el.billPhone.value = "";
+    el.billAddress.value = "";
     el.billType.value = "without_gst";
-    el.scanBarcode.value = "";
+    el.scanSearch.value = "";
     el.scanQty.value = "1";
-    renderCart();
+    selectedAutocompleteId = null;
+    renderBillTable();
 
-    showToast(`Invoice ${invoice.invoice_no} saved!`, "success");
-    openInvoiceModal(invoice);
+    showToast(`Saved bill ${invoice.invoice_no}`, "success");
+    openPrintView(invoice, { isPreview: false });
   }
 
-  // --- Stock Management ---
+  // --- Screen 2: Products & Stock ---
   function resetProductForm() {
-    el.prodEditId.value = "";
+    el.prodId.value = "";
     el.prodBarcode.value = "";
     el.prodName.value = "";
+    el.prodHsn.value = "";
     el.prodRate.value = "";
     el.prodGst.value = "18";
     el.prodStock.value = "";
-    el.productFormTitle.textContent = "Add / Update Product";
+    el.productFormHeading.textContent = "Add / Edit Product";
     el.btnSaveProduct.textContent = "Save Product";
-    el.btnCancelEdit.hidden = true;
+    el.btnCancelProdEdit.hidden = true;
   }
 
   function handleSaveProduct(e) {
     e.preventDefault();
-    const editingId = el.prodEditId.value.trim();
+    const editId = el.prodId.value.trim();
     const barcode = el.prodBarcode.value.trim();
     const name = el.prodName.value.trim();
+    const hsn = el.prodHsn.value.trim();
     const rate = parseStrictNumber(el.prodRate.value, { min: 0, allowZero: true });
     const gst = parseStrictNumber(el.prodGst.value, { min: 0, max: 100, allowZero: true });
     const stock = parseStrictNumber(el.prodStock.value, { min: 0, allowZero: true });
@@ -695,32 +802,32 @@
       return;
     }
     if (rate === null) {
-      showToast("Selling Rate must be a valid non-negative number.", "error");
+      showToast("Rate must be a valid non-negative number.", "error");
       el.prodRate.focus();
       return;
     }
     if (gst === null) {
-      showToast("GST % must be a valid number between 0 and 100.", "error");
+      showToast("GST % must be between 0 and 100.", "error");
       el.prodGst.focus();
       return;
     }
     if (stock === null) {
-      showToast("Stock must be a valid non-negative number.", "error");
+      showToast("Stock Qty must be a valid non-negative number.", "error");
       el.prodStock.focus();
       return;
     }
 
-    if (editingId) {
-      const target = products.find((p) => p.id === editingId);
+    if (editId) {
+      const target = products.find((p) => p.id === editId);
       if (!target) {
-        showToast("Product being edited no longer exists.", "error");
         resetProductForm();
+        showToast("Product not found.", "error");
         return;
       }
       if (barcode) {
-        const conflict = products.find((p) => p.barcode === barcode && p.id !== editingId);
-        if (conflict) {
-          showToast(`Barcode "${barcode}" is already assigned to "${conflict.name}".`, "error");
+        const duplicate = products.find((p) => p.barcode === barcode && p.id !== editId);
+        if (duplicate) {
+          showToast(`Barcode "${barcode}" already belongs to "${duplicate.name}".`, "error");
           el.prodBarcode.focus();
           return;
         }
@@ -728,141 +835,162 @@
 
       target.barcode = barcode;
       target.name = name;
+      target.hsn = hsn;
       target.rate = round2(rate);
       target.gst = round2(gst);
       target.stock = round2(stock);
 
-      saveProducts();
+      persistProducts();
       resetProductForm();
-      renderStockTable();
-      showToast(`Updated product "${target.name}".`, "success");
+      renderProductsTable();
+      renderStockInSelect();
+      showToast(`Updated "${target.name}".`, "success");
       return;
     }
 
-    // Adding or updating by matching existing non-empty barcode
+    // Adding: if non-empty barcode exists, update that product
     if (barcode) {
-      const existingByBarcode = products.find((p) => p.barcode === barcode);
-      if (existingByBarcode) {
-        existingByBarcode.name = name;
-        existingByBarcode.rate = round2(rate);
-        existingByBarcode.gst = round2(gst);
-        existingByBarcode.stock = round2(stock);
+      const existing = products.find((p) => p.barcode === barcode);
+      if (existing) {
+        existing.name = name;
+        existing.hsn = hsn;
+        existing.rate = round2(rate);
+        existing.gst = round2(gst);
+        existing.stock = round2(stock);
 
-        saveProducts();
+        persistProducts();
         resetProductForm();
-        renderStockTable();
-        showToast(`Updated existing product "${name}" for barcode "${barcode}".`, "success");
+        renderProductsTable();
+        renderStockInSelect();
+        showToast(`Updated existing product "${name}".`, "success");
         return;
       }
     }
 
-    const newProduct = {
+    const newProd = {
       id: generateId("prod"),
       barcode,
       name,
+      hsn,
       rate: round2(rate),
       gst: round2(gst),
       stock: round2(stock),
     };
-    products.unshift(newProduct);
-    saveProducts();
+    products.unshift(newProd);
+    persistProducts();
     resetProductForm();
-    renderStockTable();
-    showToast(`Added "${newProduct.name}" to inventory.`, "success");
+    renderProductsTable();
+    renderStockInSelect();
+    showToast(`Added "${newProd.name}".`, "success");
+  }
+
+  function startEditProduct(productId) {
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
+
+    el.prodId.value = prod.id;
+    el.prodBarcode.value = prod.barcode;
+    el.prodName.value = prod.name;
+    el.prodHsn.value = prod.hsn;
+    el.prodRate.value = formatQtyOrRate(prod.rate);
+    el.prodGst.value = formatQtyOrRate(prod.gst);
+    el.prodStock.value = formatQtyOrRate(prod.stock);
+
+    el.productFormHeading.textContent = `Edit Product: ${prod.name}`;
+    el.btnSaveProduct.textContent = "Update Product";
+    el.btnCancelProdEdit.hidden = false;
+    el.prodName.focus();
+  }
+
+  async function deleteProduct(productId) {
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
+
+    const ok = await showConfirm(`Delete "${prod.name}" from inventory?`, "Delete Product");
+    if (!ok) return;
+
+    products = products.filter((p) => p.id !== productId);
+    persistProducts();
+    if (el.prodId.value === productId) resetProductForm();
+    renderProductsTable();
+    renderStockInSelect();
+    showToast(`Deleted "${prod.name}".`, "info");
+  }
+
+  function renderStockInSelect() {
+    const current = el.stockInSelect.value;
+    const options = ['<option value="">-- Select Product --</option>'];
+    const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name));
+    for (const p of sorted) {
+      options.push(
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (Stock: ${formatQtyOrRate(p.stock)})</option>`
+      );
+    }
+    el.stockInSelect.innerHTML = options.join("");
+    if (products.some((p) => p.id === current)) {
+      el.stockInSelect.value = current;
+    }
   }
 
   function handleQuickStockIn(e) {
     e.preventDefault();
     const barcode = el.stockInBarcode.value.trim();
+    const selectedId = el.stockInSelect.value;
     const qtyToAdd = parseStrictNumber(el.stockInQty.value, { min: 0, allowZero: false });
 
-    if (!barcode) {
-      showToast("Please enter or scan a Product Barcode.", "error");
-      el.stockInBarcode.focus();
-      return;
-    }
     if (qtyToAdd === null) {
-      showToast("Quantity to Add must be greater than 0.", "error");
+      showToast("Qty to Add must be greater than 0.", "error");
       el.stockInQty.focus();
       return;
     }
 
-    const product = products.find((p) => p.barcode === barcode);
-    if (!product) {
-      showToast(`No product found with barcode "${barcode}".`, "error");
-      el.stockInBarcode.select();
+    let target = null;
+    if (barcode) {
+      target = products.find((p) => p.barcode === barcode);
+      if (!target) {
+        showToast(`No product found for barcode "${barcode}".`, "error");
+        el.stockInBarcode.select();
+        return;
+      }
+    } else if (selectedId) {
+      target = products.find((p) => p.id === selectedId);
+    }
+
+    if (!target) {
+      showToast("Select a product or scan a barcode.", "warning");
       return;
     }
 
-    product.stock = round2(product.stock + qtyToAdd);
-    saveProducts();
-    renderStockTable();
+    target.stock = round2(target.stock + qtyToAdd);
+    persistProducts();
+    renderProductsTable();
+    renderStockInSelect();
 
     el.stockInBarcode.value = "";
+    el.stockInSelect.value = "";
     el.stockInQty.value = "1";
-    el.stockInBarcode.focus();
-    showToast(`Added ${formatNumberPlain(qtyToAdd)} to "${product.name}". New stock: ${formatNumberPlain(product.stock)}.`, "success");
+    showToast(`Added ${formatQtyOrRate(qtyToAdd)} to "${target.name}" (Stock: ${formatQtyOrRate(target.stock)}).`, "success");
   }
 
-  function startEditProduct(productId) {
-    const product = products.find((p) => p.id === productId);
-    if (!product) return;
-
-    el.prodEditId.value = product.id;
-    el.prodBarcode.value = product.barcode;
-    el.prodName.value = product.name;
-    el.prodRate.value = formatNumberPlain(product.rate);
-    el.prodGst.value = formatNumberPlain(product.gst);
-    el.prodStock.value = formatNumberPlain(product.stock);
-
-    el.productFormTitle.textContent = `Edit Product: ${product.name}`;
-    el.btnSaveProduct.textContent = "Update Product";
-    el.btnCancelEdit.hidden = false;
-    el.prodName.focus();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function deleteProduct(productId) {
-    const product = products.find((p) => p.id === productId);
-    if (!product) return;
-
-    const ok = await showConfirm(
-      `Delete "${product.name}" from inventory? Past invoices will remain intact.`,
-      "Delete Product",
-      "Delete"
-    );
-    if (!ok) return;
-
-    products = products.filter((p) => p.id !== productId);
-    saveProducts();
-    if (el.prodEditId.value === productId) {
-      resetProductForm();
-    }
-    renderStockTable();
-    showToast(`Deleted "${product.name}".`, "info");
-  }
-
-  function renderStockTable() {
-    const query = el.stockSearch.value.trim().toLowerCase();
+  function renderProductsTable() {
+    const q = el.productSearch.value.trim().toLowerCase();
     const filtered = products.filter((p) => {
-      if (!query) return true;
+      if (!q) return true;
       return (
-        p.name.toLowerCase().includes(query) ||
-        p.barcode.toLowerCase().includes(query)
+        p.name.toLowerCase().includes(q) ||
+        p.barcode.toLowerCase().includes(q) ||
+        p.hsn.toLowerCase().includes(q)
       );
     });
 
-    const lowCount = products.filter((p) => p.stock <= 2).length;
-    el.stockSummaryBadge.textContent =
-      `${products.length} ${products.length === 1 ? "product" : "products"}` +
-      (lowCount > 0 ? ` \u2022 ${lowCount} low stock` : "");
+    el.productCountPill.textContent = `${products.length} ${products.length === 1 ? "product" : "products"}`;
 
     if (filtered.length === 0) {
-      el.stockTbody.innerHTML = `
-        <tr class="empty-row">
-          <td colspan="6">${
+      el.productsTbody.innerHTML = `
+        <tr class="empty-state">
+          <td colspan="7">${
             products.length === 0
-              ? "No products added yet. Use the form above to add stock items."
+              ? "No products added yet. Use the form above to add your first item."
               : "No matching products found."
           }</td>
         </tr>
@@ -870,33 +998,22 @@
       return;
     }
 
-    el.stockTbody.innerHTML = filtered
+    el.productsTbody.innerHTML = filtered
       .map((p) => {
-        let rowClass = "";
-        let stockBadgeClass = "badge-success";
-        let stockLabel = formatNumberPlain(p.stock);
-
-        if (p.stock === 0) {
-          rowClass = "out-stock-row";
-          stockBadgeClass = "badge-danger";
-          stockLabel = "0 (Out of Stock)";
-        } else if (p.stock <= 2) {
-          rowClass = "low-stock-row";
-          stockBadgeClass = "badge-warning";
-          stockLabel = `${formatNumberPlain(p.stock)} (Low)`;
-        }
-
+        const isLow = p.stock <= 2;
+        const badgeCls = isLow ? "stock-badge stock-low tabular" : "stock-badge stock-ok tabular";
         return `
-          <tr class="${rowClass}" data-id="${escapeHtml(p.id)}">
-            <td>${p.barcode ? `<span class="barcode-chip">${escapeHtml(p.barcode)}</span>` : `<span class="hint-text">-</span>`}</td>
+          <tr data-id="${escapeHtml(p.id)}">
+            <td>${p.barcode ? `<span class="code-chip">${escapeHtml(p.barcode)}</span>` : "-"}</td>
             <td><strong>${escapeHtml(p.name)}</strong></td>
-            <td class="num">${formatCurrency(p.rate)}</td>
-            <td class="num">${formatNumberPlain(p.gst)}%</td>
-            <td class="num"><span class="badge ${stockBadgeClass} tabular">${stockLabel}</span></td>
-            <td class="col-action">
-              <div class="row-actions">
-                <button type="button" class="btn btn-outline btn-sm btn-edit-product">Edit</button>
-                <button type="button" class="btn btn-danger-outline btn-sm btn-delete-product">Delete</button>
+            <td>${p.hsn ? escapeHtml(p.hsn) : "-"}</td>
+            <td class="num">${formatINR(p.rate)}</td>
+            <td class="num">${formatQtyOrRate(p.gst)}%</td>
+            <td class="num"><span class="${badgeCls}">${formatQtyOrRate(p.stock)}</span></td>
+            <td class="col-actions">
+              <div class="inline-actions">
+                <button type="button" class="btn btn-outline btn-sm btn-edit-prod">Edit</button>
+                <button type="button" class="btn btn-danger-text btn-sm btn-del-prod">Delete</button>
               </div>
             </td>
           </tr>
@@ -905,48 +1022,42 @@
       .join("");
   }
 
-  // --- Past Invoices ---
-  function renderInvoicesTable() {
-    const query = el.invoiceSearch.value.trim().toLowerCase();
+  // --- Screen 3: Saved Bills ---
+  function renderSavedBillsTable() {
+    const q = el.billsSearch.value.trim().toLowerCase();
     const filtered = invoices.filter((inv) => {
-      if (!query) return true;
+      if (!q) return true;
       return (
-        inv.invoice_no.toLowerCase().includes(query) ||
-        inv.customer.toLowerCase().includes(query) ||
-        inv.phone.toLowerCase().includes(query)
+        inv.invoice_no.toLowerCase().includes(q) ||
+        inv.customer.toLowerCase().includes(q) ||
+        inv.phone.toLowerCase().includes(q)
       );
     });
 
-    const totalRevenue = invoices.reduce((sum, inv) => round2(sum + inv.grand_total), 0);
-    el.invoicesSummaryBadge.textContent = `${invoices.length} ${invoices.length === 1 ? "invoice" : "invoices"}`;
-    el.invoicesTotalSales.textContent = `Total: ${formatCurrency(totalRevenue)}`;
+    el.savedBillsCount.textContent = `${invoices.length} ${invoices.length === 1 ? "bill" : "bills"}`;
 
     if (filtered.length === 0) {
-      el.invoicesTbody.innerHTML = `
-        <tr class="empty-row">
-          <td colspan="7">${
-            invoices.length === 0 ? "No invoices saved yet." : "No matching invoices found."
-          }</td>
+      el.billsTbody.innerHTML = `
+        <tr class="empty-state">
+          <td colspan="7">${invoices.length === 0 ? "No saved bills yet." : "No matching bills found."}</td>
         </tr>
       `;
       return;
     }
 
-    el.invoicesTbody.innerHTML = filtered
+    el.billsTbody.innerHTML = filtered
       .map((inv) => {
-        const billBadge = inv.gst_enabled
-          ? `<span class="badge badge-primary">With GST</span>`
-          : `<span class="badge badge-neutral">Without GST</span>`;
+        const typeText = inv.gst_enabled ? "With GST" : "Without GST";
         return `
           <tr data-inv="${escapeHtml(inv.invoice_no)}">
-            <td><span class="barcode-chip">${escapeHtml(inv.invoice_no)}</span></td>
-            <td>${escapeHtml(inv.date)}</td>
+            <td><span class="code-chip">${escapeHtml(inv.invoice_no)}</span></td>
+            <td class="tabular">${escapeHtml(inv.date)}</td>
             <td><strong>${escapeHtml(inv.customer)}</strong></td>
-            <td>${inv.phone ? escapeHtml(inv.phone) : "-"}</td>
-            <td>${billBadge}</td>
-            <td class="num"><strong>${formatCurrency(inv.grand_total)}</strong></td>
-            <td class="col-action">
-              <button type="button" class="btn btn-outline btn-sm btn-view-invoice">View / Print</button>
+            <td class="tabular">${inv.phone ? escapeHtml(inv.phone) : "-"}</td>
+            <td>${typeText}</td>
+            <td class="num"><strong>${formatINR(inv.grand_total)}</strong></td>
+            <td class="col-actions">
+              <button type="button" class="btn btn-outline btn-sm btn-view-bill">View / Print Bill</button>
             </td>
           </tr>
         `;
@@ -954,134 +1065,178 @@
       .join("");
   }
 
-  // --- Printable Invoice Modal ---
-  function openInvoiceModal(invoice) {
-    const billTypeText = invoice.gst_enabled ? "With GST" : "Without GST";
-    const mobileText = invoice.phone ? escapeHtml(invoice.phone) : "-";
+  // --- Dedicated Print Invoice View ---
+  function openPrintView(invoice, { isPreview = false } = {}) {
+    const docTitle = invoice.gst_enabled ? "TAX INVOICE" : "ESTIMATE / BILL OF SUPPLY";
+    const billMode = invoice.gst_enabled ? "With GST" : "Without GST";
 
-    const itemRowsHtml = invoice.items
-      .map((item) => {
-        const base = round2(item.qty * item.rate);
-        const gstTax = invoice.gst_enabled ? round2(item.amount - base) : 0;
-        const gstCell = invoice.gst_enabled
-          ? `${formatNumberPlain(item.gst)}% (${formatCurrency(gstTax)})`
-          : "-";
+    // Split GST 50/50 into CGST & SGST while preserving exact grand total
+    const cgst = invoice.gst_enabled ? round2(invoice.gst_amount / 2) : 0;
+    const sgst = invoice.gst_enabled ? round2(invoice.gst_amount - cgst) : 0;
 
+    const itemRows = invoice.items
+      .map((item, idx) => {
+        const gstCell = invoice.gst_enabled ? `<td class="num">${formatQtyOrRate(item.gst)}%</td>` : "";
         return `
           <tr>
+            <td class="center tabular">${idx + 1}</td>
             <td>${escapeHtml(item.name)}</td>
-            <td class="num">${formatNumberPlain(item.qty)}</td>
-            <td class="num">${formatCurrency(item.rate)}</td>
-            <td class="num">${gstCell}</td>
-            <td class="num"><strong>${formatCurrency(item.amount)}</strong></td>
+            <td class="center">${item.hsn ? escapeHtml(item.hsn) : "-"}</td>
+            <td class="num">${formatQtyOrRate(item.qty)}</td>
+            <td class="num">${formatINR(item.rate)}</td>
+            ${gstCell}
+            <td class="num"><strong>${formatINR(item.amount)}</strong></td>
           </tr>
         `;
       })
       .join("");
 
-    el.invoicePrintArea.innerHTML = `
-      <div class="inv-header">
-        <h1 class="inv-brand">SHRI SAMARTHA CCTV</h1>
-        <p class="inv-tagline">Sales &amp; Service</p>
-        <p class="inv-address">Sarafa Line, Tiosa, Dist. Amravati | 8421864129</p>
+    const gstHeader = invoice.gst_enabled ? `<th class="num">GST %</th>` : "";
+    const gstSummaryRows = invoice.gst_enabled
+      ? `
+        <tr>
+          <td>CGST</td>
+          <td>${formatINR(cgst)}</td>
+        </tr>
+        <tr>
+          <td>SGST</td>
+          <td>${formatINR(sgst)}</td>
+        </tr>
+      `
+      : "";
+
+    el.invoiceSheet.innerHTML = `
+      <div class="inv-doc-header">
+        <h1 class="inv-shop-title">SHRI SAMARTHA CCTV</h1>
+        <p class="inv-shop-sub">Sales &amp; Service</p>
+        <p class="inv-shop-addr">Sarafa Line, Tiosa, Dist. Amravati | Phone: 8421864129</p>
+        <div class="inv-doc-type">${docTitle}</div>
       </div>
 
-      <div class="inv-meta-grid">
-        <div class="inv-meta-row">
-          <span class="inv-meta-label">Invoice No:</span>
-          <span class="inv-meta-val tabular">${escapeHtml(invoice.invoice_no)}</span>
+      <div class="inv-info-box">
+        <div class="inv-info-col">
+          <div class="inv-info-heading">Billed To</div>
+          <div class="inv-info-line"><strong>${escapeHtml(invoice.customer)}</strong></div>
+          <div class="inv-info-line">Mobile: ${invoice.phone ? escapeHtml(invoice.phone) : "-"}</div>
+          ${invoice.address ? `<div class="inv-info-line">Address: ${escapeHtml(invoice.address)}</div>` : ""}
         </div>
-        <div class="inv-meta-row">
-          <span class="inv-meta-label">Date &amp; Time:</span>
-          <span class="inv-meta-val tabular">${escapeHtml(invoice.date)}</span>
-        </div>
-        <div class="inv-meta-row">
-          <span class="inv-meta-label">Customer Name:</span>
-          <span class="inv-meta-val">${escapeHtml(invoice.customer)}</span>
-        </div>
-        <div class="inv-meta-row">
-          <span class="inv-meta-label">Mobile:</span>
-          <span class="inv-meta-val tabular">${mobileText}</span>
-        </div>
-        <div class="inv-meta-row">
-          <span class="inv-meta-label">Bill Type:</span>
-          <span class="inv-meta-val">${billTypeText}</span>
+        <div class="inv-info-col">
+          <div class="inv-info-pair">
+            <span><strong>Invoice No:</strong></span>
+            <span class="tabular">${escapeHtml(invoice.invoice_no)}</span>
+          </div>
+          <div class="inv-info-pair">
+            <span><strong>Date &amp; Time:</strong></span>
+            <span class="tabular">${escapeHtml(invoice.date)}</span>
+          </div>
+          <div class="inv-info-pair">
+            <span><strong>Bill Mode:</strong></span>
+            <span>${billMode}</span>
+          </div>
         </div>
       </div>
 
-      <table class="inv-table">
+      <table class="inv-items-table">
         <thead>
           <tr>
-            <th>Item</th>
-            <th class="num">Qty</th>
-            <th class="num">Rate</th>
-            <th class="num">GST</th>
-            <th class="num">Amount</th>
+            <th class="center" style="width:40px;">Sr.</th>
+            <th>Description of Goods / Service</th>
+            <th class="center" style="width:76px;">HSN</th>
+            <th class="num" style="width:66px;">Qty</th>
+            <th class="num" style="width:96px;">Rate (&#8377;)</th>
+            ${gstHeader}
+            <th class="num" style="width:110px;">Amount (&#8377;)</th>
           </tr>
         </thead>
         <tbody>
-          ${itemRowsHtml}
+          ${itemRows}
         </tbody>
       </table>
 
-      <div class="inv-summary-wrap">
-        <div class="inv-summary">
-          <div class="inv-summary-row">
-            <span>Subtotal</span>
-            <span>${formatCurrency(invoice.subtotal)}</span>
+      <div class="inv-bottom-grid">
+        <div class="inv-words-terms">
+          <div>
+            <div class="inv-words-label">Total Amount in Words</div>
+            <div class="inv-words-val">${escapeHtml(amountToWords(invoice.grand_total))}</div>
           </div>
-          <div class="inv-summary-row">
-            <span>GST</span>
-            <span>${formatCurrency(invoice.gst_amount)}</span>
+          <div class="inv-terms">
+            <strong>Terms &amp; Conditions:</strong>
+            <ol>
+              <li>Goods once sold will not be taken back.</li>
+              <li>Manufacturer warranty applicable as per brand terms.</li>
+            </ol>
           </div>
-          <div class="inv-summary-row inv-summary-grand">
-            <span>Grand Total</span>
-            <span>${formatCurrency(invoice.grand_total)}</span>
-          </div>
+        </div>
+
+        <div>
+          <table class="inv-summary-table">
+            <tbody>
+              <tr>
+                <td>Subtotal</td>
+                <td>${formatINR(invoice.subtotal)}</td>
+              </tr>
+              ${gstSummaryRows}
+              <tr class="inv-grand-row">
+                <td>Grand Total</td>
+                <td>${formatINR(invoice.grand_total)}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div class="inv-footer">
-        Thank you for your business!
+      <div class="inv-signatures">
+        <div class="sig-box">Customer Signature</div>
+        <div class="sig-box">For SHRI SAMARTHA CCTV<br><small>Authorized Signatory</small></div>
       </div>
     `;
 
-    el.invoiceModal.hidden = false;
-    el.btnPrintInvoice.focus();
+    el.printViewStatus.textContent = isPreview
+      ? "Print Preview (Not Saved)"
+      : `Invoice ${invoice.invoice_no}`;
+
+    el.topBar.hidden = true;
+    el.workspace.hidden = true;
+    el.printView.hidden = false;
+    window.scrollTo(0, 0);
+    el.btnPrintNow.focus();
   }
 
-  function closeInvoiceModal() {
-    el.invoiceModal.hidden = true;
-    if (activeTab === "billing") {
-      el.scanBarcode.focus();
+  function closePrintView() {
+    el.printView.hidden = true;
+    el.topBar.hidden = false;
+    el.workspace.hidden = false;
+    if (activeTab === "new-bill") {
+      el.scanSearch.focus();
+    } else if (activeTab === "saved-bills") {
+      renderSavedBillsTable();
     }
   }
 
-  // --- Backup / Restore / Reset ---
+  // --- Backup Export / Import ---
   function handleExportBackup() {
     const now = new Date();
     const stamp =
       `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}` +
       `-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
 
-    const payload = {
+    const backup = {
       app: "SHRI SAMARTHA CCTV",
-      version: 1,
       exported_at: now.toISOString(),
-      products,
-      invoices,
+      ss_products: products,
+      ss_invoices: invoices,
     };
 
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `shri-samartha-cctv-backup-${stamp}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `shri-samartha-cctv-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     URL.revokeObjectURL(url);
-    showToast("JSON backup exported.", "success");
+    showToast("Backup exported.", "success");
   }
 
   async function handleImportBackup(e) {
@@ -1092,105 +1247,134 @@
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
+      const rawProducts = Array.isArray(parsed.ss_products)
+        ? parsed.ss_products
+        : Array.isArray(parsed.products)
+        ? parsed.products
+        : null;
+      const rawInvoices = Array.isArray(parsed.ss_invoices)
+        ? parsed.ss_invoices
+        : Array.isArray(parsed.invoices)
+        ? parsed.invoices
+        : null;
 
-      if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.invoices)) {
-        showToast("Invalid backup file. Expected 'products' and 'invoices' arrays.", "error");
+      if (!rawProducts || !rawInvoices) {
+        showToast("Invalid backup JSON file.", "error");
         return;
       }
 
-      const importedProducts = parsed.products.map(sanitizeProduct).filter(Boolean);
-      const importedInvoices = parsed.invoices.map(sanitizeInvoice).filter(Boolean);
+      const nextProducts = rawProducts.map(sanitizeProduct).filter(Boolean);
+      const nextInvoices = rawInvoices.map(sanitizeInvoice).filter(Boolean);
 
-      // Verify barcode uniqueness on imported products
       const seenBarcodes = new Set();
-      for (const prod of importedProducts) {
-        if (prod.barcode) {
-          if (seenBarcodes.has(prod.barcode)) {
-            showToast(`Backup contains duplicate barcode "${prod.barcode}". Import aborted.`, "error");
+      for (const p of nextProducts) {
+        if (p.barcode) {
+          if (seenBarcodes.has(p.barcode)) {
+            showToast(`Duplicate barcode "${p.barcode}" in backup. Import cancelled.`, "error");
             return;
           }
-          seenBarcodes.add(prod.barcode);
+          seenBarcodes.add(p.barcode);
         }
       }
 
       const ok = await showConfirm(
-        `Restore ${importedProducts.length} products and ${importedInvoices.length} invoices? This will replace current shop data.`,
-        "Import Backup",
-        "Restore Data"
+        `Restore ${nextProducts.length} products and ${nextInvoices.length} invoices? Current data will be replaced.`,
+        "Import Backup"
       );
       if (!ok) return;
 
-      products = importedProducts;
-      invoices = importedInvoices;
+      products = nextProducts;
+      invoices = nextInvoices;
       cart = [];
-      saveProducts();
-      saveInvoices();
+      persistProducts();
+      persistInvoices();
       resetProductForm();
-      renderCart();
-      renderStockTable();
-      renderInvoicesTable();
+      renderBillTable();
+      renderProductsTable();
+      renderStockInSelect();
+      renderSavedBillsTable();
       showToast("Backup restored successfully.", "success");
     } catch {
-      showToast("Could not read JSON backup file.", "error");
+      showToast("Failed to parse JSON backup file.", "error");
     }
   }
 
-  async function handleResetData() {
-    const ok = await showConfirm(
-      "This will permanently delete ALL products, invoices, and current cart items. Export a backup first if needed. Continue?",
-      "Reset All Shop Data",
-      "Reset Everything"
-    );
-    if (!ok) return;
-
-    products = [];
-    invoices = [];
-    cart = [];
-    saveProducts();
-    saveInvoices();
-    resetProductForm();
-    renderCart();
-    renderStockTable();
-    renderInvoicesTable();
-    showToast("All shop data has been reset.", "info");
-  }
-
-  // --- Event Listeners ---
+  // --- Event Binding ---
   function bindEvents() {
-    // Tab switching
     el.tabBtns.forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    // Billing Counter
-    el.billType.addEventListener("change", renderCart);
-    el.scanForm.addEventListener("submit", handleBarcodeScan);
-    el.manualForm.addEventListener("submit", handleManualAdd);
+    // Bill Type toggle immediately recalculates
+    el.billType.addEventListener("change", renderBillTable);
 
-    el.cartSelectAll.addEventListener("change", (e) => {
-      const checked = e.target.checked;
-      cart.forEach((item) => {
-        item.selected = checked;
-      });
-      renderCart();
+    // Autocomplete & Barcode Input
+    el.scanSearch.addEventListener("focus", () => {
+      if (products.length > 0) renderAutocomplete();
     });
 
-    el.cartTbody.addEventListener("change", (e) => {
-      const row = e.target.closest("tr[data-uid]");
-      if (!row) return;
-      const uid = row.dataset.uid;
-      const item = cart.find((c) => c.uid === uid);
-      if (!item) return;
+    el.scanSearch.addEventListener("input", () => {
+      selectedAutocompleteId = null;
+      dropdownHighlightIndex = -1;
+      if (products.length > 0) renderAutocomplete();
+    });
 
-      if (e.target.classList.contains("cart-row-check")) {
-        item.selected = e.target.checked;
-        renderCart();
-      } else if (e.target.classList.contains("qty-input-inline")) {
-        updateCartItemQty(uid, e.target.value);
+    el.scanSearch.addEventListener("keydown", (e) => {
+      if (el.productDropdown.hidden) return;
+      const matches = getMatchingProducts(el.scanSearch.value);
+      if (matches.length === 0) return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        dropdownHighlightIndex = (dropdownHighlightIndex + 1) % matches.length;
+        renderAutocomplete();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        dropdownHighlightIndex = dropdownHighlightIndex <= 0 ? matches.length - 1 : dropdownHighlightIndex - 1;
+        renderAutocomplete();
+      } else if (e.key === "Escape") {
+        closeAutocomplete();
       }
     });
 
-    el.cartTbody.addEventListener("click", (e) => {
+    el.productDropdown.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest(".autocomplete-item");
+      if (!btn) return;
+      e.preventDefault();
+      const prod = products.find((p) => p.id === btn.dataset.prodId);
+      if (!prod) return;
+
+      selectedAutocompleteId = prod.id;
+      el.scanSearch.value = prod.barcode || prod.name;
+      closeAutocomplete();
+
+      const qty = parseStrictNumber(el.scanQty.value, { min: 0, allowZero: false });
+      if (qty !== null && addProductToBill(prod, qty)) {
+        el.scanSearch.value = "";
+        el.scanQty.value = "1";
+        selectedAutocompleteId = null;
+        showToast(`Added ${formatQtyOrRate(qty)} \u00D7 ${prod.name}`, "success");
+      }
+      el.scanSearch.focus();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".autocomplete-wrap")) {
+        closeAutocomplete();
+      }
+    });
+
+    el.scanAddForm.addEventListener("submit", handleScanAddSubmit);
+    el.manualAddForm.addEventListener("submit", handleManualAddSubmit);
+
+    // Bill Table Inline Controls
+    el.billTbody.addEventListener("change", (e) => {
+      if (!e.target.classList.contains("qty-inline")) return;
+      const row = e.target.closest("tr[data-uid]");
+      if (row) updateBillItemQty(row.dataset.uid, e.target.value);
+    });
+
+    el.billTbody.addEventListener("click", (e) => {
       const row = e.target.closest("tr[data-uid]");
       if (!row) return;
       const uid = row.dataset.uid;
@@ -1198,89 +1382,90 @@
       if (!item) return;
 
       if (e.target.classList.contains("qty-inc")) {
-        updateCartItemQty(uid, item.qty + 1);
+        updateBillItemQty(uid, item.qty + 1);
       } else if (e.target.classList.contains("qty-dec")) {
         if (item.qty <= 1) {
-          showToast("Minimum quantity is 1. Click Remove to delete the item.", "warning");
+          showToast("Minimum quantity is 1. Click \u00D7 to remove.", "warning");
           return;
         }
-        updateCartItemQty(uid, item.qty - 1);
-      } else if (e.target.classList.contains("btn-remove-row")) {
+        updateBillItemQty(uid, item.qty - 1);
+      } else if (e.target.classList.contains("remove-x-btn")) {
         cart = cart.filter((c) => c.uid !== uid);
-        renderCart();
-        el.scanBarcode.focus();
+        renderBillTable();
+        el.scanSearch.focus();
       }
     });
 
-    el.btnRemoveSelected.addEventListener("click", handleRemoveSelected);
     el.btnClearBill.addEventListener("click", handleClearBill);
-    el.btnSaveBill.addEventListener("click", handleSaveBill);
+    el.btnPrintPreview.addEventListener("click", handlePrintPreview);
+    el.btnSavePrint.addEventListener("click", handleSaveAndPrintBill);
 
-    // Stock Management
+    // Products & Stock
     el.productForm.addEventListener("submit", handleSaveProduct);
-    el.btnCancelEdit.addEventListener("click", resetProductForm);
-    el.stockInForm.addEventListener("submit", handleQuickStockIn);
-    el.stockSearch.addEventListener("input", renderStockTable);
+    el.btnCancelProdEdit.addEventListener("click", resetProductForm);
+    el.quickStockForm.addEventListener("submit", handleQuickStockIn);
+    el.stockInSelect.addEventListener("change", () => {
+      if (el.stockInSelect.value) el.stockInBarcode.value = "";
+    });
+    el.stockInBarcode.addEventListener("input", () => {
+      if (el.stockInBarcode.value.trim()) el.stockInSelect.value = "";
+    });
+    el.productSearch.addEventListener("input", renderProductsTable);
 
-    el.stockTbody.addEventListener("click", (e) => {
+    el.productsTbody.addEventListener("click", (e) => {
       const row = e.target.closest("tr[data-id]");
       if (!row) return;
-      const productId = row.dataset.id;
-
-      if (e.target.classList.contains("btn-edit-product")) {
-        startEditProduct(productId);
-      } else if (e.target.classList.contains("btn-delete-product")) {
-        deleteProduct(productId);
+      const id = row.dataset.id;
+      if (e.target.classList.contains("btn-edit-prod")) {
+        startEditProduct(id);
+      } else if (e.target.classList.contains("btn-del-prod")) {
+        deleteProduct(id);
       }
     });
 
     el.btnExportBackup.addEventListener("click", handleExportBackup);
     el.inputImportBackup.addEventListener("change", handleImportBackup);
-    el.btnResetData.addEventListener("click", handleResetData);
 
-    // Past Invoices
-    el.invoiceSearch.addEventListener("input", renderInvoicesTable);
-    el.invoicesTbody.addEventListener("click", (e) => {
-      if (!e.target.classList.contains("btn-view-invoice")) return;
+    // Saved Bills
+    el.billsSearch.addEventListener("input", renderSavedBillsTable);
+    el.billsTbody.addEventListener("click", (e) => {
+      if (!e.target.classList.contains("btn-view-bill")) return;
       const row = e.target.closest("tr[data-inv]");
       if (!row) return;
       const inv = invoices.find((i) => i.invoice_no === row.dataset.inv);
-      if (inv) openInvoiceModal(inv);
+      if (inv) openPrintView(inv, { isPreview: false });
     });
 
-    // Confirm Modal
-    el.confirmCancel.addEventListener("click", () => closeConfirm(false));
-    el.confirmOk.addEventListener("click", () => closeConfirm(true));
-    el.confirmModal.addEventListener("click", (e) => {
-      if (e.target === el.confirmModal) closeConfirm(false);
+    // Print View
+    el.btnPrintNow.addEventListener("click", () => window.print());
+    el.btnPrintBack.addEventListener("click", closePrintView);
+
+    // Confirm Dialog
+    el.dialogCancel.addEventListener("click", () => resolveConfirm(false));
+    el.dialogOk.addEventListener("click", () => resolveConfirm(true));
+    el.confirmDialog.addEventListener("click", (e) => {
+      if (e.target === el.confirmDialog) resolveConfirm(false);
     });
 
-    // Invoice Modal
-    el.btnPrintInvoice.addEventListener("click", () => window.print());
-    el.btnCloseInvoice.addEventListener("click", closeInvoiceModal);
-    el.invoiceModal.addEventListener("click", (e) => {
-      if (e.target === el.invoiceModal) closeInvoiceModal();
-    });
-
-    // Global Escape Key
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      if (!el.confirmModal.hidden) {
-        closeConfirm(false);
-      } else if (!el.invoiceModal.hidden) {
-        closeInvoiceModal();
+      if (!el.confirmDialog.hidden) {
+        resolveConfirm(false);
+      } else if (!el.printView.hidden) {
+        closePrintView();
       }
     });
   }
 
-  // --- Initialization ---
+  // --- Boot ---
   function init() {
-    loadStorage();
+    loadData();
     bindEvents();
-    renderCart();
-    renderStockTable();
-    renderInvoicesTable();
-    el.scanBarcode.focus();
+    renderBillTable();
+    renderProductsTable();
+    renderStockInSelect();
+    renderSavedBillsTable();
+    el.scanSearch.focus();
   }
 
   init();

@@ -3,375 +3,361 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shri Samartha CCTV — Billing &amp; Stock POS</title>
+  <title>Shri Samartha CCTV — Billing &amp; Stock</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="app-shell">
-    <!-- Business Header -->
-    <header class="app-header no-print">
-      <div class="header-inner">
-        <div class="brand-block">
-          <div class="brand-badge" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16.75 12h3.632a1 1 0 0 1 .894 1.447l-2.034 4.069a1 1 0 0 1-1.708.134l-2.124-2.97"/>
-              <path d="M17.106 9.053a1 1 0 0 1 .447 1.341l-3.106 6.211a1 1 0 0 1-1.342.447L3.61 12.3a2.92 2.92 0 0 1-1.3-3.91L3.69 5.6a2.92 2.92 0 0 1 3.92-1.3z"/>
-              <path d="M2 19h3.76a2 2 0 0 0 1.8-1.1L9 15"/>
-              <path d="M2 21v-4"/>
-              <path d="M7 9h.01"/>
-            </svg>
-          </div>
-          <div>
-            <h1 class="brand-title">SHRI SAMARTHA CCTV</h1>
-            <p class="brand-subtitle">Sales &amp; Service | Sarafa Line, Tiosa, Dist. Amravati | 8421864129</p>
-          </div>
-        </div>
-
-        <nav class="tab-nav" role="tablist" aria-label="POS Sections">
-          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="billing">
-            Billing Counter
-          </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="stock">
-            Stock Management
-          </button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="invoices">
-            Past Invoices
-          </button>
-        </nav>
+  <!-- Compact Top Header -->
+  <header class="top-bar no-print">
+    <div class="top-bar-inner">
+      <div class="brand">
+        <h1 class="brand-name">SHRI SAMARTHA CCTV</h1>
+        <p class="brand-meta">Sales &amp; Service | Sarafa Line, Tiosa, Dist. Amravati | Mob: 8421864129</p>
       </div>
-    </header>
 
-    <!-- Main Workspace -->
-    <main class="main-container no-print">
-      <!-- TAB 1: BILLING COUNTER -->
-      <section id="tab-billing" class="tab-panel active" role="tabpanel">
-        <!-- Invoice Details Bar -->
-        <div class="card">
-          <div class="card-header">
-            <h2>Invoice Details</h2>
-            <span class="hint-text">Fields auto-save on bill completion</span>
+      <nav class="tabs" role="tablist" aria-label="Primary Navigation">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="new-bill">
+          New Bill
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="products">
+          Products &amp; Stock
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="saved-bills">
+          Saved Bills
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main App Workspace -->
+  <main class="workspace no-print">
+    <!-- SCREEN 1: NEW BILL (2-Column Counter Layout) -->
+    <section id="screen-new-bill" class="screen active" role="tabpanel">
+      <!-- Top Strip: Customer & Bill Type -->
+      <div class="card customer-strip">
+        <div class="strip-grid">
+          <div class="field">
+            <label for="bill-customer">Customer Name</label>
+            <input type="text" id="bill-customer" placeholder="Walk-in Customer" autocomplete="off">
           </div>
-          <div class="grid-form grid-3">
-            <div class="form-group">
-              <label for="bill-customer">Customer Name</label>
-              <input type="text" id="bill-customer" placeholder="Walk-in Customer" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label for="bill-phone">Mobile Number</label>
-              <input type="tel" id="bill-phone" placeholder="e.g. 9876543210" maxlength="15" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label for="bill-type">Bill Type</label>
-              <select id="bill-type">
-                <option value="without_gst" selected>Without GST</option>
-                <option value="with_gst">With GST</option>
-              </select>
-            </div>
+          <div class="field">
+            <label for="bill-phone">Mobile No.</label>
+            <input type="tel" id="bill-phone" placeholder="e.g. 9876543210" maxlength="15" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="bill-address">Address (Optional)</label>
+            <input type="text" id="bill-address" placeholder="City / Area" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="bill-type">Bill Type</label>
+            <select id="bill-type">
+              <option value="without_gst" selected>Without GST</option>
+              <option value="with_gst">With GST</option>
+            </select>
           </div>
         </div>
+      </div>
 
-        <!-- Item Entry Row: Barcode Scanner & Manual Entry -->
-        <div class="split-cards">
-          <!-- Barcode Scanner Input -->
-          <div class="card card-accent">
-            <div class="card-header">
-              <h2>Barcode Scanner</h2>
-              <span class="badge badge-neutral">Press Enter to Scan</span>
-            </div>
-            <form id="barcode-scan-form" class="inline-form" novalidate>
-              <div class="form-group flex-grow">
-                <label for="scan-barcode">Barcode</label>
-                <input type="text" id="scan-barcode" placeholder="Scan or enter product barcode..." autocomplete="off" autofocus>
-              </div>
-              <div class="form-group qty-col">
-                <label for="scan-qty">Qty</label>
-                <input type="number" id="scan-qty" value="1" min="1" step="1">
-              </div>
-              <div class="form-group btn-col">
-                <label class="sr-only" for="btn-scan-add">Add Scanned Item</label>
-                <button type="submit" id="btn-scan-add" class="btn btn-primary">
-                  Find / Add Scanned Item
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <!-- Manual Item Entry -->
+      <!-- 2-Column Counter Body -->
+      <div class="counter-columns">
+        <!-- Left Column: Item Entry & Manual Item -->
+        <div class="counter-left">
+          <!-- Barcode / Product Search -->
           <div class="card">
-            <div class="card-header">
-              <h2>Manual Item Entry <span class="sub-label">(Non-Stock / Service)</span></h2>
+            <div class="card-title-row">
+              <h2>Add Product</h2>
+              <span class="muted-hint">Scan barcode or search</span>
             </div>
-            <form id="manual-item-form" class="inline-form manual-grid" novalidate>
-              <div class="form-group">
-                <label for="manual-name">Item / Service Name <span class="req">*</span></label>
-                <input type="text" id="manual-name" placeholder="e.g. Installation Charge" autocomplete="off">
+            <form id="scan-add-form" class="stack-form" novalidate>
+              <div class="field autocomplete-wrap">
+                <label for="scan-search">Barcode / Product Search</label>
+                <input
+                  type="text"
+                  id="scan-search"
+                  placeholder="Scan barcode or type product name..."
+                  autocomplete="off"
+                  autofocus
+                >
+                <div id="product-dropdown" class="autocomplete-list" hidden role="listbox"></div>
               </div>
-              <div class="form-group">
-                <label for="manual-rate">Rate (&#8377;) <span class="req">*</span></label>
-                <input type="number" id="manual-rate" placeholder="0.00" min="0" step="0.01">
-              </div>
-              <div class="form-group">
-                <label for="manual-gst">GST %</label>
-                <input type="number" id="manual-gst" value="18" min="0" max="100" step="0.01">
-              </div>
-              <div class="form-group">
-                <label for="manual-qty">Qty</label>
-                <input type="number" id="manual-qty" value="1" min="1" step="1">
-              </div>
-              <div class="form-group btn-col">
-                <button type="submit" class="btn btn-secondary">Add Manual Item</button>
-              </div>
-            </form>
-          </div>
-        </div>
 
-        <!-- Live Cart Table -->
-        <div class="card">
-          <div class="card-header">
-            <h2>Current Bill Items <span id="cart-count-badge" class="badge badge-primary">0 items</span></h2>
-            <div class="header-actions">
-              <button type="button" id="btn-remove-selected" class="btn btn-outline btn-sm" disabled>
-                Remove Selected
-              </button>
-              <button type="button" id="btn-clear-bill" class="btn btn-danger-outline btn-sm" disabled>
-                Clear Bill
-              </button>
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table class="data-table" id="cart-table">
-              <thead>
-                <tr>
-                  <th class="col-check">
-                    <input type="checkbox" id="cart-select-all" title="Select all items" aria-label="Select all cart items">
-                  </th>
-                  <th>Item / Description</th>
-                  <th class="col-qty">Qty</th>
-                  <th class="num">Rate (&#8377;)</th>
-                  <th class="num">GST %</th>
-                  <th class="num">Amount (&#8377;)</th>
-                  <th class="col-action">Action</th>
-                </tr>
-              </thead>
-              <tbody id="cart-tbody">
-                <tr class="empty-row">
-                  <td colspan="7">Cart is empty. Scan a barcode or add a manual item above.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Totals & Save Bar -->
-          <div class="cart-footer">
-            <div class="totals-strip" aria-live="polite">
-              <div class="total-pill">
-                <span class="total-label">Subtotal</span>
-                <span class="total-value tabular" id="bill-subtotal">&#8377;0.00</span>
-              </div>
-              <span class="total-divider">|</span>
-              <div class="total-pill">
-                <span class="total-label">GST</span>
-                <span class="total-value tabular" id="bill-gst">&#8377;0.00</span>
-              </div>
-              <span class="total-divider">|</span>
-              <div class="total-pill total-grand">
-                <span class="total-label">Grand Total</span>
-                <span class="total-value tabular" id="bill-grand-total">&#8377;0.00</span>
-              </div>
-            </div>
-
-            <button type="button" id="btn-save-bill" class="btn btn-primary btn-lg">
-              Save Bill &amp; Print Invoice
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2: STOCK MANAGEMENT -->
-      <section id="tab-stock" class="tab-panel" role="tabpanel" hidden>
-        <div class="split-cards">
-          <!-- Add / Update Product Form -->
-          <div class="card card-accent">
-            <div class="card-header">
-              <h2 id="product-form-title">Add / Update Product</h2>
-              <button type="button" id="btn-cancel-edit" class="btn btn-outline btn-sm" hidden>Cancel Edit</button>
-            </div>
-            <form id="product-form" class="grid-form grid-product" novalidate>
-              <input type="hidden" id="prod-edit-id" value="">
-              <div class="form-group">
-                <label for="prod-barcode">Barcode <span class="sub-label">(optional, unique)</span></label>
-                <input type="text" id="prod-barcode" placeholder="Scan or type barcode" autocomplete="off">
-              </div>
-              <div class="form-group">
-                <label for="prod-name">Product Name <span class="req">*</span></label>
-                <input type="text" id="prod-name" placeholder="e.g. Hikvision 2MP Dome Camera" autocomplete="off">
-              </div>
-              <div class="form-group">
-                <label for="prod-rate">Selling Rate (&#8377;) <span class="req">*</span></label>
-                <input type="number" id="prod-rate" placeholder="0.00" min="0" step="0.01">
-              </div>
-              <div class="form-group">
-                <label for="prod-gst">GST %</label>
-                <input type="number" id="prod-gst" value="18" min="0" max="100" step="0.01">
-              </div>
-              <div class="form-group">
-                <label for="prod-stock">Opening / Current Stock <span class="req">*</span></label>
-                <input type="number" id="prod-stock" placeholder="0" min="0" step="1">
-              </div>
-              <div class="form-group btn-col">
-                <button type="submit" id="btn-save-product" class="btn btn-primary">Save Product</button>
+              <div class="row-inline">
+                <div class="field qty-field">
+                  <label for="scan-qty">Qty</label>
+                  <input type="number" id="scan-qty" value="1" min="1" step="1">
+                </div>
+                <div class="field grow">
+                  <label class="sr-only" for="btn-add-scanned">Add Item</label>
+                  <button type="submit" id="btn-add-scanned" class="btn btn-primary full-width">
+                    Add Item
+                  </button>
+                </div>
               </div>
             </form>
           </div>
 
-          <!-- Quick Stock-In Adjustment + Data Backup -->
-          <div class="stack-col">
-            <div class="card">
-              <div class="card-header">
-                <h2>Quick Stock-In Adjustment</h2>
-                <span class="hint-text">Increment existing stock by barcode</span>
+          <!-- Quick Manual Item Row -->
+          <div class="card">
+            <div class="card-title-row">
+              <h2>Quick Manual Item</h2>
+              <span class="muted-hint">Service / unlisted item</span>
+            </div>
+            <form id="manual-add-form" class="stack-form" novalidate>
+              <div class="field">
+                <label for="manual-desc">Item Description <span class="req">*</span></label>
+                <input type="text" id="manual-desc" placeholder="e.g. Installation &amp; Cabling" autocomplete="off">
               </div>
-              <form id="stock-in-form" class="inline-form" novalidate>
-                <div class="form-group flex-grow">
-                  <label for="stock-in-barcode">Product Barcode <span class="req">*</span></label>
-                  <input type="text" id="stock-in-barcode" placeholder="Scan or enter barcode" autocomplete="off">
-                </div>
-                <div class="form-group qty-col">
-                  <label for="stock-in-qty">Qty to Add <span class="req">*</span></label>
-                  <input type="number" id="stock-in-qty" value="1" min="1" step="1">
-                </div>
-                <div class="form-group btn-col">
-                  <button type="submit" class="btn btn-secondary">Add Stock</button>
-                </div>
-              </form>
-            </div>
 
-            <div class="card">
-              <div class="card-header">
-                <h2>Backup &amp; Restore (JSON)</h2>
-                <span class="hint-text">Products &amp; Invoices</span>
+              <div class="manual-nums-grid">
+                <div class="field">
+                  <label for="manual-rate">Rate (&#8377;) <span class="req">*</span></label>
+                  <input type="number" id="manual-rate" placeholder="0.00" min="0" step="0.01">
+                </div>
+                <div class="field">
+                  <label for="manual-gst">GST %</label>
+                  <input type="number" id="manual-gst" value="18" min="0" max="100" step="0.01">
+                </div>
+                <div class="field">
+                  <label for="manual-qty">Qty</label>
+                  <input type="number" id="manual-qty" value="1" min="1" step="1">
+                </div>
               </div>
-              <div class="backup-actions">
-                <button type="button" id="btn-export-backup" class="btn btn-outline">Export Backup</button>
-                <label class="btn btn-outline file-upload-btn" for="input-import-backup">
-                  Import Backup
-                  <input type="file" id="input-import-backup" accept=".json,application/json" hidden>
-                </label>
-                <button type="button" id="btn-reset-data" class="btn btn-danger-outline">Reset All Data</button>
+
+              <button type="submit" class="btn btn-secondary full-width">+ Add Custom Item</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Right Column: Bill Items Table & Bottom Action Bar -->
+        <div class="counter-right">
+          <div class="card bill-card">
+            <div class="card-title-row">
+              <h2>Bill Items</h2>
+              <span id="bill-item-count" class="count-pill">0 items</span>
+            </div>
+
+            <div class="table-scroll bill-table-scroll">
+              <table class="pos-table" id="bill-table">
+                <thead>
+                  <tr>
+                    <th class="col-sr">#</th>
+                    <th>Item Description</th>
+                    <th class="col-qty">Qty</th>
+                    <th class="num">Rate (&#8377;)</th>
+                    <th class="num">GST %</th>
+                    <th class="num">Total (&#8377;)</th>
+                    <th class="col-del"></th>
+                  </tr>
+                </thead>
+                <tbody id="bill-tbody">
+                  <tr class="empty-state">
+                    <td colspan="7">No items added yet. Scan a barcode, search a product, or add a custom item.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Bottom Action Bar -->
+            <div class="bill-bottom-bar">
+              <button type="button" id="btn-clear-bill" class="btn btn-outline" disabled>Clear Bill</button>
+
+              <div class="bill-checkout-group">
+                <div class="totals-summary" aria-live="polite">
+                  <div class="sum-pair">
+                    <span class="sum-label">Subtotal</span>
+                    <span class="sum-val tabular" id="bill-subtotal">&#8377;0.00</span>
+                  </div>
+                  <div class="sum-pair">
+                    <span class="sum-label">GST</span>
+                    <span class="sum-val tabular" id="bill-gst">&#8377;0.00</span>
+                  </div>
+                  <div class="sum-pair sum-grand">
+                    <span class="sum-label">Grand Total</span>
+                    <span class="sum-val tabular" id="bill-grand-total">&#8377;0.00</span>
+                  </div>
+                </div>
+
+                <div class="checkout-buttons">
+                  <button type="button" id="btn-print-preview" class="btn btn-outline">Print Preview</button>
+                  <button type="button" id="btn-save-print" class="btn btn-primary btn-prominent">Save &amp; Print Bill</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Searchable Inventory Table -->
-        <div class="card">
-          <div class="card-header">
-            <div class="title-with-meta">
-              <h2>Inventory</h2>
-              <span id="stock-summary-badge" class="badge badge-neutral">0 products</span>
-            </div>
-            <div class="search-box">
-              <input type="search" id="stock-search" placeholder="Search by Product Name or Barcode..." autocomplete="off">
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table class="data-table" id="stock-table">
-              <thead>
-                <tr>
-                  <th>Barcode</th>
-                  <th>Product</th>
-                  <th class="num">Rate (&#8377;)</th>
-                  <th class="num">GST %</th>
-                  <th class="num">Available Stock</th>
-                  <th class="col-action">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="stock-tbody">
-                <tr class="empty-row">
-                  <td colspan="6">No products added yet. Use the form above to add stock items.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: PAST INVOICES -->
-      <section id="tab-invoices" class="tab-panel" role="tabpanel" hidden>
-        <div class="card">
-          <div class="card-header">
-            <div class="title-with-meta">
-              <h2>Past Invoices</h2>
-              <span id="invoices-summary-badge" class="badge badge-neutral">0 invoices</span>
-              <span id="invoices-total-sales" class="badge badge-primary tabular">Total: &#8377;0.00</span>
-            </div>
-            <div class="search-box">
-              <input type="search" id="invoice-search" placeholder="Search Invoice No, Customer, or Mobile..." autocomplete="off">
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table class="data-table" id="invoices-table">
-              <thead>
-                <tr>
-                  <th>Invoice No</th>
-                  <th>Date &amp; Time</th>
-                  <th>Customer</th>
-                  <th>Mobile</th>
-                  <th>Bill Type</th>
-                  <th class="num">Grand Total (&#8377;)</th>
-                  <th class="col-action">Action</th>
-                </tr>
-              </thead>
-              <tbody id="invoices-tbody">
-                <tr class="empty-row">
-                  <td colspan="7">No invoices saved yet.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Toast Notification Container -->
-    <div id="toast-container" class="toast-container no-print" aria-live="polite" aria-atomic="true"></div>
-
-    <!-- Confirmation Dialog Modal -->
-    <div id="confirm-modal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-      <div class="modal-card modal-sm">
-        <div class="modal-header">
-          <h3 id="confirm-title">Confirm Action</h3>
-        </div>
-        <div class="modal-body">
-          <p id="confirm-message"></p>
-        </div>
-        <div class="modal-footer">
-          <button type="button" id="confirm-cancel" class="btn btn-outline">Cancel</button>
-          <button type="button" id="confirm-ok" class="btn btn-primary">Confirm</button>
         </div>
       </div>
+    </section>
+
+    <!-- SCREEN 2: PRODUCTS & STOCK -->
+    <section id="screen-products" class="screen" role="tabpanel" hidden>
+      <!-- Add / Edit Product Card (Single Row Form) -->
+      <div class="card">
+        <div class="card-title-row">
+          <h2 id="product-form-heading">Add / Edit Product</h2>
+          <div class="inline-actions">
+            <button type="button" id="btn-cancel-prod-edit" class="btn btn-outline btn-sm" hidden>Cancel Edit</button>
+            <button type="button" id="btn-export-backup" class="btn btn-outline btn-sm">Export Backup (.json)</button>
+            <label class="btn btn-outline btn-sm upload-label" for="input-import-backup">
+              Import Backup
+              <input type="file" id="input-import-backup" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
+
+        <form id="product-form" class="product-row-form" novalidate>
+          <input type="hidden" id="prod-id" value="">
+          <div class="field">
+            <label for="prod-barcode">Barcode (Optional)</label>
+            <input type="text" id="prod-barcode" placeholder="Scan / Type" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="prod-name">Product Name <span class="req">*</span></label>
+            <input type="text" id="prod-name" placeholder="e.g. CP Plus 2MP Dome Camera" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="prod-hsn">HSN/SAC (Optional)</label>
+            <input type="text" id="prod-hsn" placeholder="e.g. 8525" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="prod-rate">Rate (&#8377;) <span class="req">*</span></label>
+            <input type="number" id="prod-rate" placeholder="0.00" min="0" step="0.01">
+          </div>
+          <div class="field">
+            <label for="prod-gst">GST %</label>
+            <input type="number" id="prod-gst" value="18" min="0" max="100" step="0.01">
+          </div>
+          <div class="field">
+            <label for="prod-stock">Stock Qty <span class="req">*</span></label>
+            <input type="number" id="prod-stock" placeholder="0" min="0" step="1">
+          </div>
+          <div class="field form-btn-end">
+            <button type="submit" id="btn-save-product" class="btn btn-primary">Save Product</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Quick Stock-In Bar -->
+      <div class="card">
+        <form id="quick-stock-form" class="stock-in-bar" novalidate>
+          <div class="stock-in-label">Quick Stock-In</div>
+          <div class="field grow">
+            <label class="sr-only" for="stock-in-select">Select Product</label>
+            <select id="stock-in-select">
+              <option value="">-- Select Product --</option>
+            </select>
+          </div>
+          <span class="or-sep">or</span>
+          <div class="field barcode-in-field">
+            <label class="sr-only" for="stock-in-barcode">Scan Barcode</label>
+            <input type="text" id="stock-in-barcode" placeholder="Scan Barcode..." autocomplete="off">
+          </div>
+          <div class="field qty-in-field">
+            <label class="sr-only" for="stock-in-qty">Qty to Add</label>
+            <input type="number" id="stock-in-qty" value="1" min="1" step="1" placeholder="Qty">
+          </div>
+          <button type="submit" class="btn btn-secondary">+ Add Stock</button>
+        </form>
+      </div>
+
+      <!-- Clean Product List Table -->
+      <div class="card">
+        <div class="card-title-row">
+          <div class="title-cluster">
+            <h2>Product Inventory</h2>
+            <span id="product-count-pill" class="count-pill">0 products</span>
+          </div>
+          <div class="search-wrap">
+            <input type="search" id="product-search" placeholder="Search by Name or Barcode..." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="pos-table" id="products-table">
+            <thead>
+              <tr>
+                <th>Barcode</th>
+                <th>Product Name</th>
+                <th>HSN</th>
+                <th class="num">Rate (&#8377;)</th>
+                <th class="num">GST %</th>
+                <th class="num">Stock</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody">
+              <tr class="empty-state">
+                <td colspan="7">No products added yet. Use the form above to add your first item.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: SAVED BILLS -->
+    <section id="screen-saved-bills" class="screen" role="tabpanel" hidden>
+      <div class="card">
+        <div class="card-title-row">
+          <div class="title-cluster">
+            <h2>Saved Bills</h2>
+            <span id="saved-bills-count" class="count-pill">0 bills</span>
+          </div>
+          <div class="search-wrap">
+            <input type="search" id="bills-search" placeholder="Search Invoice No., Customer, or Mobile..." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="pos-table" id="bills-table">
+            <thead>
+              <tr>
+                <th>Invoice No.</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Mobile</th>
+                <th>Type</th>
+                <th class="num">Grand Total (&#8377;)</th>
+                <th class="col-actions">Action</th>
+              </tr>
+            </thead>
+            <tbody id="bills-tbody">
+              <tr class="empty-state">
+                <td colspan="7">No saved bills yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dedicated Printable Invoice View -->
+  <section id="print-view" class="print-view-overlay" hidden aria-label="Print Invoice View">
+    <div class="print-toolbar no-print">
+      <button type="button" id="btn-print-back" class="btn btn-outline">Back</button>
+      <span id="print-view-status" class="print-status-label"></span>
+      <button type="button" id="btn-print-now" class="btn btn-primary btn-prominent">Print Bill</button>
     </div>
 
-    <!-- Printable Invoice Modal -->
-    <div id="invoice-modal" class="modal-backdrop print-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="invoice-modal-heading">
-      <div class="modal-card modal-invoice">
-        <div class="modal-toolbar no-print">
-          <span id="invoice-modal-heading" class="toolbar-title">Invoice Preview</span>
-          <div class="toolbar-actions">
-            <button type="button" id="btn-print-invoice" class="btn btn-primary">Print / Save as PDF</button>
-            <button type="button" id="btn-close-invoice" class="btn btn-outline">Close</button>
-          </div>
-        </div>
+    <div id="invoice-sheet" class="invoice-a4">
+      <!-- Populated dynamically -->
+    </div>
+  </section>
 
-        <div id="invoice-print-area" class="invoice-sheet">
-          <!-- Dynamically populated invoice content -->
-        </div>
+  <!-- Confirm Modal -->
+  <div id="confirm-dialog" class="dialog-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="dialog-box">
+      <h3 id="dialog-title">Confirm</h3>
+      <p id="dialog-message"></p>
+      <div class="dialog-actions">
+        <button type="button" id="dialog-cancel" class="btn btn-outline">Cancel</button>
+        <button type="button" id="dialog-ok" class="btn btn-primary">Confirm</button>
       </div>
     </div>
   </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack no-print" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
